@@ -120,29 +120,13 @@ static void pause(int frames) { while (frames--) wait_frame(); }
 static int open_result;                     /* the last open's answer */
 static uint32_t open_watch;
 static const uint8_t *open_cap;             /* a failed open: the words the Pocket read, as it got them */
-static int open_alt;                        /* 1: the Pocket took paths only without the byte swap */
-static int open_alt_tried;
-static int file_cmd_raw(uint32_t cmd, uint32_t slot, void *addr, uint32_t len, uint32_t off);
 static int file_cmd(uint32_t cmd, uint32_t slot, void *addr, uint32_t len, uint32_t off)
-{
-    if (cmd != CMD_OPEN_FILE) return file_cmd_raw(cmd, slot, addr, len, off);
-    int r = file_cmd_raw(open_alt ? 0x8192 : CMD_OPEN_FILE, slot, addr, len, off);
-    if (r == 4 && !open_alt) {                  /* a test: the other byte order */
-        uint32_t w = open_watch; const uint8_t *c = open_cap;
-        int r2 = file_cmd_raw(0x8192, slot, addr, len, off);
-        open_alt_tried = 1;
-        if (r2 == 0 || r2 == 1 || r2 == 3) { open_alt = 1; r = r2; }
-        else { open_watch = w; open_cap = c; open_result = r; }
-    }
-    return r;
-}
-static int file_cmd_raw(uint32_t cmd, uint32_t slot, void *addr, uint32_t len, uint32_t off)
 {
     IO_FSLOT = slot; IO_FADDR = (uint32_t)addr; IO_FLEN = len; IO_FOFF = off;
     IO_FCMD = cmd;
     while (IO_FSTAT & 1) ;
     int res = (int)((IO_FSTAT >> 8) & 0xFF);
-    if (cmd == CMD_OPEN_FILE || cmd == 0x8192) {
+    if (cmd == CMD_OPEN_FILE) {
         open_result = res;
         open_watch = res ? IO_FSIZE : 0;
         open_cap = res ? (const uint8_t *)addr + 0x300 : 0;        /* a failed open: the Pocket's reads of the request, count << 16 | last address */
@@ -1283,7 +1267,7 @@ static void run_mons(int mode, side *l, side *r)
             if (p & B_Y) {
                 if (!*mk) multi = 0;
                 else {
-                    static const char *const ITEMS[] = { "MOVE THEM", "RELEASE THEM", "UNMARK ALL", "KEEP MARKING" };
+                    const char *const ITEMS[] = { mode == M_TRADE ? "TRADE THEM" : "MOVE THEM", "RELEASE THEM", "UNMARK ALL", "KEEP MARKING" };
                     char t[24]; scpy(t, "MARKED: "); int n = slen(t);
                     int c = count_bits(*mk); if (c >= 10) t[n++] = (char)('0' + c / 10); t[n++] = (char)('0' + c % 10); t[n] = 0;
                     int ch = menu_box(t, ITEMS, 4);
@@ -1303,7 +1287,7 @@ static void run_mons(int mode, side *l, side *r)
                         else {
                             char a[8], b[8], msg[48];
                             numstr((uint32_t)done, a); numstr((uint32_t)kept, b);
-                            if (ch == 0) join(msg, mode == M_TRANSFER ? "SENT " : "MOVED ", a, 0);
+                            if (ch == 0) join(msg, mode == M_TRANSFER ? "SENT " : mode == M_TRADE ? "TRADED " : "MOVED ", a, 0);
                             else join(msg, "RELEASED ", a, 0);
                             if (kept) { int n = slen(msg); join(msg + n, ch == 0 ? "  STAYED " : "  KEPT ", b, ch == 0 ? "" : " (EGGS/GIFTS)"); }
                             status(msg);
@@ -1319,7 +1303,7 @@ static void run_mons(int mode, side *l, side *r)
             view v; look(f, f->box, f->cur, &v);
             int ch = 0;
             if (v.present) {
-                static const char *const ITEMS[] = { "MOVE", "SUMMARY", "RELEASE", "CANCEL" };
+                const char *const ITEMS[] = { mode == M_TRADE ? "TRADE" : "MOVE", "SUMMARY", "RELEASE", "CANCEL" };
                 char nm[16]; scpy(nm, v.egg ? "EGG" : v.gift ? "GIFT EGG" : species_name(v.species));
                 ch = menu_box(nm, ITEMS, 4);
                 if (ch == 1) { run_summary(f); cls(); }
@@ -1339,7 +1323,7 @@ static void run_mons(int mode, side *l, side *r)
                 int e = move_one(mode, f, o);
                 if (e == E_OK) { dirty = 1; after_trade(mode, f, o, l, r, focus); }
                 draw_mons(mode, l, r, focus);
-                if (e) show_error(E_TEXT[e]); else status(mode == M_TRANSFER ? "SENT" : "MOVED");
+                if (e) show_error(E_TEXT[e]); else status(mode == M_TRANSFER ? "SENT" : mode == M_TRADE ? "TRADED" : "MOVED");
                 shown = 1;
             }
         }
@@ -1359,9 +1343,10 @@ static void run_mons(int mode, side *l, side *r)
             else {
                 if (n) dirty = 1;
                 int c = 0; for (int i = 0; i < 30; i++) c += (left >> i) & 1;
-                status("MOVED      LEFT BEHIND");
-                putnum(ROWS - 1, 7, (uint32_t)n, attr(C_YELLOW, C_DBLUE));
-                putnum(ROWS - 1, 24, (uint32_t)c, attr(C_YELLOW, C_DBLUE));
+                int tr = mode == M_TRADE;
+                status(tr ? "TRADED      LEFT BEHIND" : "MOVED      LEFT BEHIND");
+                putnum(ROWS - 1, tr ? 8 : 7, (uint32_t)n, attr(C_YELLOW, C_DBLUE));
+                putnum(ROWS - 1, tr ? 25 : 24, (uint32_t)c, attr(C_YELLOW, C_DBLUE));
             }
             shown = 1;
         }
@@ -1602,7 +1587,6 @@ static void show_load_error(int e, const char *path)
     put(31, 21, ANSWER[last_answer & 7], attr(C_YELLOW, C_DBLUE));
     if ((e == 3 || e == 8) && last_answer) {
         char w[40]; watch_text(w); put(32, 2, w, attr(C_GREY, C_DBLUE));
-        if (open_alt_tried) put(33, 2, "BOTH BYTE ORDERS TRIED", attr(C_GREY, C_DBLUE));
         if (open_cap) {
             char g[40], h[24]; got_lines(g, h);
             put(29, 2, "IT GOT:", attr(C_GREY, C_DBLUE)); put(29, 10, h, attr(C_GREY, C_DBLUE));
