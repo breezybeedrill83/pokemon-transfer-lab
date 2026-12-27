@@ -36,6 +36,7 @@
 #include "../../lib/evolve.h"
 #include "../../lib/summary.h"
 #include "cart.h"
+#include "../../lib/box12.h"
 
 /* ---------------------------------------------------------------- WORK layout */
 #define SAVE_A   (WORK + 0x000000)       /* up to 512 KiB each */
@@ -50,10 +51,11 @@
 #define BKPATH   ((char *)(WORK + 0x150C00))   /* file commands take WORK addresses only */
 #define CART_OLD ((uint8_t *)(WORK + 0x160000))  /* the cartridge's save as read, 128 KiB */
 #define CART_TMP ((uint8_t *)(WORK + 0x180000))  /* read-back room, 128 KiB */
+#define GBANK    ((uint8_t *)(WORK + 0x1A0000))  /* the Gen 1 or Gen 2 Box, 96 KiB */
 #define CHUNK_SIZE 0x10000u
 #define SAVE_MAX   0x80000u
 
-enum { SLOT_LAB = 1, SLOT_BANK = 2, SLOT_CART_A = 10, SLOT_CART_B = 11,
+enum { SLOT_LAB = 1, SLOT_BANK = 2, SLOT_GBANK = 3, SLOT_CART_A = 10, SLOT_CART_B = 11,
        SLOT_SAVE_A = 20, SLOT_SAVE_B = 21, SLOT_BACKUP = 30 };
 enum { M_TRADE, M_TRANSFER, M_PC, M_BOX };
 
@@ -164,7 +166,7 @@ static const char *file_name(const char *path)
 static uint32_t today(void) { return IO_DATE; }
 
 /* ---------------------------------------------------------------- one side */
-enum { K_NONE, K_GB, K_G3, K_NDS, K_BANK };
+enum { K_NONE, K_GB, K_G3, K_NDS, K_BANK, K_GBANK };   /* K_GBANK: the Gen 1 or Gen 2 Box */
 typedef struct {
     int kind, gen;
     int save_slot;
@@ -193,6 +195,7 @@ static const char *game_name(side *s)
                  case NDS_HGSS: return "HEARTGOLD/SS"; case NDS_BW: return "BLACK/WHITE";
                  default: return "BLACK2/WHITE2"; }
     case K_BANK: return "POKEMON BOX";
+    case K_GBANK: return s->gen == 1 ? "GEN 1 BOX" : "GEN 2 BOX";
     }
     return "?";
 }
@@ -341,6 +344,32 @@ static void open_bank(void)
     }
 }
 
+/* the Gen 1 or Gen 2 Box: its own file, opened when it's chosen */
+static int gbank_state, gbank_gen;
+static char gbank_path[64];
+static int open_gbank(int gen)
+{
+    static const char *const P1[2] = { "/Saves/ptlab/common/Pokemon Box Gen 1.ptb", "/Saves/gb/common/Pokemon Transfer Lab Box Gen 1.ptb" };
+    static const char *const P2[2] = { "/Saves/ptlab/common/Pokemon Box Gen 2.ptb", "/Saves/gbc/common/Pokemon Transfer Lab Box Gen 2.ptb" };
+    const char *const *P = gen == 1 ? P1 : P2;
+    gbank_state = BANK_NONE; gbank_gen = gen;
+    for (int i = 0; i < 2; i++) {
+        scpy(gbank_path, P[i]); scpy(BKPATH, P[i]);
+        int r = file_cmd(CMD_OPEN_FILE, SLOT_GBANK, BKPATH, OPEN_EXISTING, 0);
+        if (r == 0) {
+            if (file_cmd(CMD_READ, SLOT_GBANK, GBANK, BOX12_FILE_SIZE, 0) || box12_check(GBANK, gen)) return gbank_state = BANK_DAMAGED;
+            return gbank_state = BANK_OK;
+        }
+        if (r == 3) {
+            if (file_cmd(CMD_OPEN_FILE, SLOT_GBANK, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, BOX12_FILE_SIZE)) continue;
+            box12_init(GBANK, gen);
+            if (file_cmd(CMD_WRITE, SLOT_GBANK, GBANK, BOX12_FILE_SIZE, 0)) continue;
+            return gbank_state = BANK_OK;
+        }
+    }
+    return gbank_state;
+}
+
 /* backup (copied from the file as it is now), then the new save */
 static int write_side(side *s)
 {
@@ -353,6 +382,13 @@ static int write_side(side *s)
         if (e) return 100 + e;
         memcpy(CART_OLD, s->raw, s->size);
         return 0;
+    }
+    if (s->kind == K_GBANK) {
+        if (gbank_state != BANK_OK) return 10;
+        box12_seal(GBANK);
+        scpy(BKPATH, gbank_path);                 /* the slot may hold the other generation's file */
+        if (file_cmd(CMD_OPEN_FILE, SLOT_GBANK, BKPATH, OPEN_EXISTING, 0)) return 10;
+        return file_cmd(CMD_WRITE, SLOT_GBANK, GBANK, BOX12_FILE_SIZE, 0) ? 10 : 0;
     }
     if (s->kind == K_BANK) {
         if (bank_state != BANK_OK) return 10;
@@ -379,7 +415,7 @@ static int nboxes(side *s)
 {
     switch (s->kind) {
     case K_GB: return s->gb.boxes; case K_G3: return G3_BOXES;
-    case K_NDS: return s->nds.boxes; case K_BANK: return BOX3_ALL_BOXES;
+    case K_NDS: return s->nds.boxes; case K_BANK: return BOX3_ALL_BOXES; case K_GBANK: return BOX12_BOXES;
     }
     return 1;
 }
@@ -407,6 +443,13 @@ static void look(side *s, int box, int slot, view *v)
     } else if (s->kind == K_NDS) {
         nds_mon_info m; nds_box_info(&s->nds, box, slot, &m);
         v->present = m.present; v->egg = m.egg; v->bad = !m.valid; v->species = m.egg ? 0 : m.species;
+    } else if (s->kind == K_GBANK) {
+        gb_mon m;
+        if (box12_get(GBANK, box, slot, &m)) {
+            gb_mon_info i; gb_save ctx; memset(&ctx, 0, sizeof ctx); ctx.gen = s->gen;
+            gb_info(&ctx, &m, &i);
+            v->present = 1; v->egg = i.egg; v->species = i.egg ? 0 : i.species;
+        }
     }
 }
 
@@ -448,6 +491,46 @@ static int can_go(int mode, side *src, side *dst)
 
 static int last_box, last_slot;      /* where the last move_one put the Pokemon */
 
+/* into or out of the Gen 1-2 Box: same generation as it is, or across through
+   the Time Capsule's rules (gb_check_12 / gb_convert_12) */
+static int move_gbank(side *src, side *dst)
+{
+    gb_save ctx; memset(&ctx, 0, sizeof ctx);
+    gb_mon m, out;
+    if (src->kind == K_GBANK && dst->kind == K_GBANK) return E_WAY;
+    if (src->kind == K_GBANK) {                                     /* withdraw */
+        if (dst->kind != K_GB) return E_WAY;
+        if (!box12_get(GBANK, src->box, src->cur, &m)) return E_EMPTY;
+        if (gb_box_count(&dst->gb, dst->box) >= GB_BOX_SLOTS) return E_FULL;
+        if (src->gen != dst->gen) {
+            ctx.gen = src->gen;
+            int r = gb_check_12(&ctx, &m);
+            if (r) return from_x(r);
+            if (gb_convert_12(&ctx, &m, &out)) return E_OTHER;
+            m = out;
+        }
+        if (gb_add(&dst->gb, dst->box, &m)) return E_OTHER;
+        box12_clear(GBANK, src->box, src->cur);
+        last_box = dst->box; last_slot = gb_box_count(&dst->gb, dst->box) - 1;
+        return E_OK;
+    }
+    if (src->kind != K_GB) return E_WAY;                            /* deposit */
+    int k = box12_first_free(GBANK, dst->box);
+    if (k < 0) return E_FULL;
+    if (gb_get(&src->gb, src->box, src->cur, &m)) return E_EMPTY;
+    if (src->gen != dst->gen) {
+        int r = gb_check_12(&src->gb, &m);
+        if (r) return from_x(r);
+        if (gb_convert_12(&src->gb, &m, &out)) return E_OTHER;
+        m = out;
+    }
+    if (box12_put(GBANK, dst->box, k, &m)) return E_OTHER;
+    if (gb_release(&src->gb, src->box, src->cur)) { box12_clear(GBANK, dst->box, k); return E_OTHER; }
+    GBANK[12]++; if (!GBANK[12]) { GBANK[13]++; if (!GBANK[13]) GBANK[14]++; }   /* deposits ever */
+    last_box = dst->box; last_slot = k;
+    return E_OK;
+}
+
 static int move_one(int mode, side *src, side *dst)
 {
     uint32_t d = today();
@@ -456,6 +539,7 @@ static int move_one(int mode, side *src, side *dst)
     look(src, src->box, src->cur, &v);
     if (!v.present) return E_EMPTY;
     if (!can_go(mode, src, dst)) return E_WAY;
+    if (src->kind == K_GBANK || dst->kind == K_GBANK) return move_gbank(src, dst);
     if (src->gen != dst->gen) {                       /* Transfer */
         if (src->kind == K_GB) {
             int r = from_x(gb_transfer(&src->gb, src->box, src->cur, &dst->gb, dst->box));
@@ -711,7 +795,7 @@ static void after_trade(int mode, side *src, side *dst, side *l, side *rr, int f
 {
     evo_result r;
     int box = last_box, slot = last_slot, ok = 0;
-    if (src->kind == K_BANK || dst->kind == K_BANK) return;
+    if (src->kind == K_BANK || dst->kind == K_BANK || src->kind == K_GBANK || dst->kind == K_GBANK) return;
     if (src->gen != dst->gen && !(src->kind == K_GB && dst->kind == K_GB)) return;   /* Pal Park, Poke Transfer */
     nickname(dst, box, slot);
     if (dst->kind == K_GB) ok = evo_gb(&dst->gb, box, slot, src->gen != dst->gen, &r);
@@ -786,6 +870,7 @@ static int read_summary(side *p, int box, int slot, summary *o)
     if (p->kind == K_GB) return summary_gb(&p->gb, box, slot, o);
     if (p->kind == K_NDS) return summary_nds(nds_box_slot(&p->nds, box, slot), p->gen, o);
     if (p->kind == K_BANK) return summary_g3(box3_slot(BANK, box, slot), 0, o);
+    if (p->kind == K_GBANK) { gb_mon m; if (!box12_get(GBANK, box, slot, &m)) { memset(o, 0, sizeof *o); return 0; } return summary_gb_mon(p->gen, &m, o); }
     {
         int form = p->g3->game == G3_E ? 3 : p->g3->game == G3_FRLG ? (lower_has(p->path, "leaf") ? 2 : 1) : 0;
         return summary_g3(g3_box_slot(p->g3, box, slot), form, o);
@@ -1032,9 +1117,10 @@ static void show_error(const char *what)
     pause(90);
 }
 
+static int gbank_in_use;              /* this session's Box is the Gen 1-2 one */
 static void box_status(int mode)
 {
-    if (mode == M_BOX) { status("DEPOSITED:"); putnum(ROWS - 1, 12, box3_deposits(BANK), attr(C_YELLOW, C_DBLUE)); }
+    if (mode == M_BOX) { status("DEPOSITED:"); putnum(ROWS - 1, 12, gbank_in_use ? box12_deposits(GBANK) : box3_deposits(BANK), attr(C_YELLOW, C_DBLUE)); }
     else status("READY");
 }
 
@@ -1067,6 +1153,7 @@ static int release_one(side *s, int box, int slot)
     case K_GB:   r = gb_release(&s->gb, box, slot); break;
     case K_G3:   r = g3_release(s->g3, box, slot); break;
     case K_NDS:  r = nds_release(&s->nds, box, slot); break;
+    case K_GBANK: r = box12_clear(GBANK, box, slot); break;
     default:     r = box3_release(BANK, box, slot); break;
     }
     return r ? E_OTHER : E_OK;
@@ -1228,7 +1315,13 @@ static void run_mons(int mode, side *l, side *r)
         if (p & B_SELECT) {
             uint32_t left = 0;
             int trade = f->kind != K_BANK && o->kind != K_BANK && (f->gen == o->gen || (f->kind == K_GB && o->kind == K_GB));
-            int n = trade ? trade_box(mode, f, o, &left, l, r, focus) : move_box(mode, f, o, &left);
+            int n;
+            if (f->kind == K_GBANK || o->kind == K_GBANK) {       /* one at a time, every rule */
+                uint32_t all = 0; int kept = 0;
+                for (int i = 0; i < nslots(f); i++) { view v; look(f, f->box, i, &v); if (v.present) all |= 1u << i; }
+                n = move_marked(mode, f, o, all, &kept, l, r, focus);
+                left = 0; for (int i = 0; i < kept; i++) left |= 1u << i;
+            } else n = trade ? trade_box(mode, f, o, &left, l, r, focus) : move_box(mode, f, o, &left);
             draw_mons(mode, l, r, focus);
             if (n == -1) show_error(E_TEXT[E_WAY]);
             else if (n == -2) show_error(E_TEXT[E_GIFT]);
@@ -1445,10 +1538,7 @@ static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *
     for (;;) {
         int c = ask_cart(cart, which, allow_box, allow_cart);
         if (c == 1) return 1;
-        if (c == 2) {
-            if (bank_state != BANK_OK) { show_error(bank_state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : "THE BOX FILE COULDN'T BE OPENED"); continue; }
-            use_bank(s); return 0;
-        }
+        if (c == 2) { use_bank(s); return 0; }    /* which Box is decided by the other game */
         status(c == 3 ? "READING THE CARTRIDGE..." : "READING THE SAVE...");
         int e = c == 3 ? load_cart(s, save, raw, path, g3) : load_side(s, cart, save, raw, path, g3);
         if (!e) return 0;
@@ -1458,6 +1548,25 @@ static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *
 }
 
 static void swap(side **a, side **b) { side *t = *a; *a = *b; *b = t; }
+
+/* the Box side made the Box of a generation (1-3); a reason if it can't be */
+static const char *box_for(side *b, int gen)
+{
+    if (gen >= 4) return "THE GEN 4-5 BOX ISN'T BUILT YET";
+    if (gen == 3) {
+        gbank_in_use = 0;
+        if (bank_state != BANK_OK) return bank_state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : "THE BOX FILE COULDN'T BE OPENED";
+        use_bank(b);
+        return 0;
+    }
+    status("OPENING THE BOX...");
+    if (open_gbank(gen) != BANK_OK)
+        return gbank_state == BANK_DAMAGED ? "THAT BOX FILE IS DAMAGED: NOT USED" : "THE BOX FILE COULDN'T BE OPENED";
+    memset(b, 0, sizeof *b);
+    b->kind = K_GBANK; b->gen = gen; b->name = gen == 1 ? "GEN 1 BOX" : "GEN 2 BOX";
+    gbank_in_use = 1;
+    return 0;
+}
 
 int main(void)
 {
@@ -1470,9 +1579,8 @@ int main(void)
         side *l = &SA, *r = &SB;
         if (mode == M_BOX) {
             if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "A GAME FOR THE BOX", 0, 1)) continue;
-            if (l->gen != 3) { show_error(l->gen > 3 ? "THE GEN 4-5 BOX ISN'T BUILT YET" : "THE BOX IS FOR GEN 3 GAMES"); continue; }
-            if (bank_state != BANK_OK) { show_error(bank_state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : "THE BOX FILE COULDN'T BE OPENED"); continue; }
             use_bank(r);
+            { const char *why = box_for(r, l->gen); if (why) { show_error(why); continue; } }
             dbg("loaded\n");
             run_mons(mode, l, r);
             continue;
@@ -1480,7 +1588,14 @@ int main(void)
         int boxok = mode != M_PC;
         if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "CARTRIDGE A", boxok, 1)) continue;
         if (pick(r, SLOT_CART_B, SLOT_SAVE_B, SAVE_B, PATH_B, G3S_B, "CARTRIDGE B", boxok && l->kind != K_BANK, !l->cart)) continue;
-        if (l->kind != K_BANK && r->kind != K_BANK && seq(PATH_A, PATH_B)) { show_error("PICK TWO DIFFERENT GAMES"); continue; }
+        if (l->kind == K_BANK || r->kind == K_BANK) {             /* which Box: the other game's generation */
+            side *b = l->kind == K_BANK ? l : r, *g = l->kind == K_BANK ? r : l;
+            int want = g->gen;
+            if (mode == M_TRANSFER) want = g->gen == 4 ? 3 : g->gen == 2 ? 1 : g->gen == 1 ? 2 : 0;
+            const char *why = want ? box_for(b, want) : "THAT TRANSFER HAS NO BOX";
+            if (why) { show_error(why); continue; }
+        } else gbank_in_use = 0;
+        if (l->kind < K_BANK && r->kind < K_BANK && seq(PATH_A, PATH_B)) { show_error("PICK TWO DIFFERENT GAMES"); continue; }
         if (mode == M_TRADE && l->gen != r->gen) { show_error("TRADES NEED ONE GENERATION"); continue; }
         if (mode == M_PC && (l->gen != r->gen || l->gen < 2)) {
             show_error(l->gen != r->gen ? "ITEMS NEED ONE GENERATION" : "GEN 1 ITEMS DON'T MOVE");

@@ -129,6 +129,14 @@
         "parameters": "0x0",
         "size_maximum": "0x80000",
         "address": "0x40000000"
+      },
+      {
+        "name": "Box Gen 1-2",
+        "id": 12,
+        "required": false,
+        "parameters": "0x0",
+        "size_maximum": "0x80000",
+        "address": "0x40000000"
       }
     ]
   }

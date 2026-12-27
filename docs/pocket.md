@@ -43,6 +43,12 @@ it, and treat the first runs as a test.
   (with START, after the usual backup). Eggs and waiting gifts can't be released,
   as in the games.
 * **Files the Lab makes:**
+  * The Boxes, one per generation (Gen 1, Gen 2, Gen 3): which one opens is decided by
+    the game it's used with (Box mode: that game's; Trade: the same generation;
+    Transfer: Gen 1 Box <-> Gen 2 game and Gen 2 Box <-> Gen 1 game through the Time
+    Capsule, Gen 3 Box -> Gen 4). Gen 1/2 Boxes: `Pokemon Box Gen 1.ptb` / `Gen 2.ptb`
+    in `/Saves/ptlab/common/`, or else `/Saves/gb/common/Pokemon Transfer Lab Box Gen 1.ptb`
+    and `/Saves/gbc/common/... Gen 2.ptb`. 50 boxes of 30; no rewards yet.
   * `/Saves/ptlab/common/Pokemon Box.ptb`: the Gen 3 Box. It is made the first
     time if missing. A damaged one is never overwritten (Box mode is turned off
     instead).

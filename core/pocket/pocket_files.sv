@@ -18,7 +18,7 @@
 // APF's file size table is indexed by place):
 //   10 Cartridge A -> 0-3 (GB, GBC, GBA, DS ROM pickers: the last one picked)
 //   11 Cartridge B -> 4-7      20 Save A -> 8   21 Save B -> 9
-//   30 Backup -> 10            2 Box bank -> 11
+//   30 Backup -> 10            2 Box bank -> 11    3 Gen 1-2 Box -> 12
 module pocket_files (
     input  logic        clk,                 // the SoC's clock
     input  logic        resetn,
@@ -220,6 +220,7 @@ module pocket_files (
         slots_loaded[21] = sz[9] != 0;
         slots_loaded[30] = sz[10] != 0;
         slots_loaded[2]  = sz[11] != 0;
+        slots_loaded[3]  = sz[12] != 0;
     end
 
     typedef enum logic [3:0] {
@@ -247,6 +248,7 @@ module pocket_files (
         16'd21:  id = 16'd9;
         16'd30:  id = 16'd10;
         16'd2:   id = 16'd11;
+        16'd3:   id = 16'd12;
         default: begin id = 16'd0; id_ok = 1'b0; end
         endcase
     end

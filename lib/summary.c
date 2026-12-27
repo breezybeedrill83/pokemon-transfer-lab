@@ -92,13 +92,12 @@ static void stats345(summary *o)
 
 
 /* ---- Gen 1 and 2 ------------------------------------------------------- */
-int summary_gb(gb_save *s, int box, int slot, summary *o)
+static int sum_gb(const gb_save *s, const gb_mon *mp, summary *o)
 {
-    gb_mon m;
+    gb_mon m = *mp;
     const uint8_t *d;
     int i, dv[5], se[5], L;
     defaults(o, s->gen);
-    if (gb_get(s, box, slot, &m)) return 0;
     d = m.data;
     o->present = 1;
     gb_text(m.nick, 11, o->nick);
@@ -155,6 +154,22 @@ int summary_gb(gb_save *s, int box, int slot, summary *o)
     } else { o->stats[5] = o->ivs[5] = o->evs[5] = -1; }
     for (i = 0; i < 4; i++) o->ppmax[i] = o->moves[i] ? move_pp(s->gen, o->moves[i]) * (5 + o->ppups[i]) / 5 : 0;
     return 1;
+}
+
+int summary_gb(gb_save *s, int box, int slot, summary *o)
+{
+    gb_mon m;
+    if (gb_get(s, box, slot, &m)) { defaults(o, s->gen); return 0; }
+    return sum_gb(s, &m, o);
+}
+
+/* a record held outside a save (the Gen 1-2 Box); Gen 2 shows Crystal's caught
+   data when it's there */
+int summary_gb_mon(int gen, const gb_mon *m, summary *o)
+{
+    gb_save ctx;
+    ctx.raw = 0; ctx.size = 0; ctx.gen = gen; ctx.game = gen == 1 ? GB_RBY : GB_C; ctx.boxes = 0; ctx.dirty = 0;
+    return sum_gb(&ctx, m, o);
 }
 
 /* ---- Gen 3 ------------------------------------------------------------- */

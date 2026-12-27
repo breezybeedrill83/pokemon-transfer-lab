@@ -35,6 +35,7 @@ typedef struct {
 } summary;
 
 int summary_gb(gb_save *s, int box, int slot, summary *out);
+int summary_gb_mon(int gen, const gb_mon *m, summary *out);   /* a record outside a save (the Gen 1-2 Box) */
 /* pk3: 80 bytes as stored (a Gen 3 save or the Box bank). Deoxys shows the
  * form its game gives it: 0 Ruby/Sapphire (and the Box), 1 FireRed,
  * 2 LeafGreen, 3 Emerald */

@@ -198,6 +198,14 @@ static int list_add(gb_save *s, uint8_t *l, const gb_mon *m)
     return GB_OK;
 }
 
+/* a record added at the end of a box (withdrawn from the Lab's Gen 1-2 Box) */
+int gb_add(gb_save *s, int box, const gb_mon *m)
+{
+    if (box < 0 || box >= s->boxes) return GB_ERR_RANGE;
+    if (!species_ok(s, m)) return GB_ERR_BAD_MON;
+    return list_add(s, box_list(s, box), m);
+}
+
 /* release: taken out of the box list, the ones after it move up one */
 int gb_release(gb_save *s, int box, int slot)
 {
