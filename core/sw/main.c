@@ -757,7 +757,9 @@ static void rownum(int r, const char *label, uint32_t v)
     putnum(r, 14, v, attr(C_WHITE, C_BG));
 }
 
-static void draw_summary(side *p, int page, const summary *o, const view *v)
+static int is_shiny(side *p, int box, int slot);
+
+static void draw_summary(side *p, int page, const summary *o, const view *v, int star)
 {
     static const char *const PAGES[3] = { "INFO", "STATS", "MOVES" };
     char buf[48];
@@ -779,7 +781,7 @@ static void draw_summary(side *p, int page, const summary *o, const view *v)
     put(4, 2, o->nick, attr(C_YELLOW, C_BG));
     if (o->gender == 0) put(4, 14, "M", attr(C_LBLUE, C_BG));
     else if (o->gender == 1) put(4, 14, "F", attr(C_PINK, C_BG));
-    if (o->shiny && !o->egg) put(4, 2 + slen(o->nick), "*", attr(C_YELLOW, C_BG));
+    if (star) put(4, 2 + slen(o->nick), "*", attr(C_YELLOW, C_BG));
     if (!o->egg) { put(4, 30, "LV", attr(C_GREY, C_BG)); putnum(4, 33, (uint32_t)o->level, w); }
     buf[0] = '#'; buf[1] = (char)('0' + o->species / 100); buf[2] = (char)('0' + o->species / 10 % 10); buf[3] = (char)('0' + o->species % 10); buf[4] = ' '; buf[5] = 0;
     put(5, 2, buf, attr(C_GREY, C_BG));
@@ -861,7 +863,7 @@ static void run_summary(side *p)
         look(p, p->box, p->cur, &v);
         if (!v.present) return;
         if (!v.gift) read_summary(p, p->box, p->cur, &o); else memset(&o, 0, sizeof o);
-        draw_summary(p, page, &o, &v);
+        draw_summary(p, page, &o, &v, !v.gift && is_shiny(p, p->box, p->cur));
         for (;;) {
             uint32_t k = pressed();
             if (!k) continue;
@@ -883,13 +885,25 @@ static void run_summary(side *p)
 }
 
 /* ---------------------------------------------------------------- Pokemon screen */
-/* the summary's own rule (Gen 1-2 DVs, Gen 3-5 PID and trainer IDs); Eggs never
-   show it, as in the games */
+/* the summary's own rule (Gen 1-2 DVs, Gen 3-5 PID and trainer IDs).
+   Eggs: Gen 2 by their DVs; Gen 3-5 by the IDs of the game they're in now, the
+   trainer who will hatch them (an Egg from another game still carries that
+   game's ID). Eggs in the Lab's Box get none: it depends on the game they go to. */
+static uint32_t save_ids(side *p)
+{
+    if (p->kind == K_NDS) return nds_trainer_id(&p->nds);
+    if (p->kind == K_G3) { uint8_t name[8]; int g; uint32_t id; g3_trainer(p->g3, name, &g, &id); return id; }
+    return 0;
+}
 static int is_shiny(side *p, int box, int slot)
 {
     summary o;
-    if (!read_summary(p, box, slot, &o) || o.egg || o.bad) return 0;   /* 1 = a Pokemon there */
-    return o.shiny;
+    if (!read_summary(p, box, slot, &o) || o.bad) return 0;   /* 1 = a Pokemon there */
+    if (!o.egg) return o.shiny;
+    if (p->kind == K_BANK || o.gen < 2) return 0;
+    if (o.gen == 2) return o.shiny;
+    uint32_t id = save_ids(p);
+    return ((id & 0xFFFF) ^ (id >> 16) ^ (o.pid >> 16) ^ (o.pid & 0xFFFF)) < 8;
 }
 
 static void draw_panel(side *p, int col, int focus)
@@ -918,7 +932,7 @@ static void draw_panel(side *p, int col, int focus)
         if (v.gift) { put(row, col + 3, "GIFT EGG", a); put(row, col + 15, "NEW", sel ? a : attr(C_PINK, C_PANEL)); continue; }
         const char *nm = v.egg ? "EGG" : species_name(v.species);
         putn(row, col + 3, nm, 11, a);
-        if (!v.egg && !v.bad && is_shiny(p, p->box, i)) {
+        if (!v.bad && is_shiny(p, p->box, i)) {
             int n = slen(nm); if (n > 11) n = 11;
             put(row, col + 3 + n, "*", sel ? a : attr(C_YELLOW, C_PANEL));
         }

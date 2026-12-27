@@ -15,6 +15,7 @@ enum { ST_HP, ST_ATK, ST_DEF, ST_SPE, ST_SPA, ST_SPD };
 
 typedef struct {
     int gen, present, egg, shiny, bad;
+    uint32_t pid;                /* Gen 3-5 personality value (0 for Gen 1-2) */
     int gender;                 /* 0 male, 1 female, 2 none, -1 not in this game */
     uint16_t species;           /* National Dex */
     char nick[24], ot[24];

@@ -208,6 +208,7 @@ int summary_g3(const uint8_t *pk, int deoxys_form, summary *o)
     o->ivs[ST_SPE] = (iv >> 15) & 31; o->ivs[ST_SPA] = (iv >> 20) & 31; o->ivs[ST_SPD] = (iv >> 25) & 31;
     o->ability = nds_ability3(o->species, (int)(iv >> 31));
     o->nature = (int)(pid % 25);
+    o->pid = pid;
     o->gender = nds_gender3(o->species, pid);
     o->shiny = (o->tid ^ o->sid ^ (pid >> 16) ^ (pid & 0xFFFF)) < 8;
     o->fateful = (int)(rd32(p + 0x4C) >> 31);
@@ -246,6 +247,7 @@ int summary_nds(const uint8_t *pk, int gen, summary *o)
     o->gender = (p[0x40] >> 1) & 3;
     o->form = p[0x40] >> 3;
     o->nature = gen == 5 ? p[0x41] : (int)(pid % 25);
+    o->pid = pid;
     if (gen == 4) { nds_text4(p + 0x48, 22, o->nick); nds_text4(p + 0x68, 16, o->ot); }
     else { nds_text5(p + 0x48, 22, o->nick); nds_text5(p + 0x68, 16, o->ot); }
     o->version = p[0x5F];
