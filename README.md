@@ -101,6 +101,10 @@ Eggs, items that can't come forward).
 Pokemon that know a Gen 2 move, and Eggs stay in Gen 2. A Pokemon going to
 Gen 1 arrives with full HP. `tools/gbtool.c` and `test/run_gb_tests.py`.
 
+## Trade evolutions
+
+`lib/evolve.c`: after a trade (or Time Capsule), the receiving game's trade evolution happens as the games do it: held items (Metal Coat, King's Rock, Protector...) are needed and used up, an Everstone stops it, item evolutions don't happen over the Time Capsule, Karrablast and Shelmet evolve only when traded for each other, and FireRed/LeafGreen keep the item for non-Kanto results before the National Dex. The name changes if it was the species name; Gen 1 types and Gen 4-5 abilities follow; the receiving Pokedex records the new species. Moves the new species learns at its level are learned if a slot is free, otherwise the Lab asks like the games (delete an older move? which? stop learning?); HMs can't be forgotten. Data in `lib/evo_tables.h` (`tools/gen_evo_tables.py`, from `pkc evodata` and pokecrystal). `tools/evotool.c`; `test/run_evo_tests.py` checks 22 cases with PKHeX (legal results, items, moves, Pokedex identical to PKHeX's). Simulated: Platinum -> Diamond, Rhydon with a Protector becomes Rhyperior and is offered Hammer Arm (`core/sim/scripts/runevo.txt`).
+
 ## Item PC
 
 `lib/items.c` moves items between two games of one generation (Gens 2-5).

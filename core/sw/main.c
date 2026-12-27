@@ -32,6 +32,7 @@
 #include "../../lib/nds.h"
 #include "../../lib/xfer.h"
 #include "../../lib/items.h"
+#include "../../lib/evolve.h"
 
 /* ---------------------------------------------------------------- WORK layout */
 #define SAVE_A   (WORK + 0x000000)       /* up to 512 KiB each */
@@ -312,6 +313,8 @@ static int can_go(int mode, side *src, side *dst)
     return dst->gen == src->gen + 1 && src->gen >= 3;
 }
 
+static int last_box, last_slot;      /* where the last move_one put the Pokemon */
+
 static int move_one(int mode, side *src, side *dst)
 {
     uint32_t d = today();
@@ -321,7 +324,11 @@ static int move_one(int mode, side *src, side *dst)
     if (!v.present) return E_EMPTY;
     if (!can_go(mode, src, dst)) return E_WAY;
     if (src->gen != dst->gen) {                       /* Transfer */
-        if (src->kind == K_GB) return from_x(gb_transfer(&src->gb, src->box, src->cur, &dst->gb, dst->box));
+        if (src->kind == K_GB) {
+            int r = from_x(gb_transfer(&src->gb, src->box, src->cur, &dst->gb, dst->box));
+            last_box = dst->box; last_slot = gb_box_count(&dst->gb, dst->box) - 1;
+            return r;
+        }
         int k = first_free(dst, dst->box);
         if (k < 0) return E_FULL;
         if (src->kind == K_G3) return from_x(nds_transfer34(src->g3, src->box, src->cur, &dst->nds, dst->box, k, y, mo, dy));
@@ -333,10 +340,12 @@ static int move_one(int mode, side *src, side *dst)
     }
     if (src->kind == K_GB) {
         int r = gb_move(&src->gb, src->box, src->cur, &dst->gb, dst->box);
+        last_box = dst->box; last_slot = gb_box_count(&dst->gb, dst->box) - 1;
         return r == GB_OK ? E_OK : r == GB_ERR_FULL ? E_FULL : E_OTHER;
     }
     int k = first_free(dst, dst->box);
     if (k < 0) return E_FULL;
+    last_box = dst->box; last_slot = k;
     if (src->kind == K_NDS) return nds_move(&src->nds, src->box, src->cur, &dst->nds, dst->box, k) ? E_OTHER : E_OK;
     if (src->kind == K_G3 && dst->kind == K_G3) return g3_move(src->g3, src->box, src->cur, dst->g3, dst->box, k) ? E_BAD : E_OK;
     if (src->kind == K_G3) {
@@ -386,6 +395,226 @@ static int move_box(int mode, side *src, side *dst, uint32_t *left)
 }
 
 static int gifts_waiting(void) { return BOX3_SLOTS - box3_free(BANK, BOX3_GIFT_BOX); }
+
+
+static void draw_mons(int mode, side *l, side *r, int focus);
+
+/* ---------------------------------------------------------------- trade evolutions */
+static char nick[24];
+
+/* the name the game shows for the Pokemon at box/slot */
+static void nickname(side *s, int box, int slot)
+{
+    nick[0] = 0;
+    if (s->kind == K_GB) {
+        gb_mon m;
+        if (!gb_get(&s->gb, box, slot, &m)) gb_text(m.nick, 11, nick);
+    } else if (s->kind == K_G3) {
+        uint8_t *pk = g3_box_slot(s->g3, box, slot);
+        nds_text3(pk + 8, 10, pk[0x12], nick);
+    } else if (s->kind == K_NDS) {
+        uint8_t p[NDS_PK_SIZE];
+        nds_decrypt(nds_box_slot(&s->nds, box, slot), p);
+        if (s->gen == 4) nds_text4(p + 0x48, 22, nick); else nds_text5(p + 0x48, 22, nick);
+    }
+    if (!nick[0]) scpy(nick, "?");
+}
+
+/* a message box over the bottom of the screen; waits for A (or B) */
+static void say(const char *a, const char *b, const char *c)
+{
+    for (int r = 26; r < 34; r++) fill(r, 0, COLS, attr(C_WHITE, C_DBLUE));
+    fill(26, 0, COLS, attr(C_YELLOW, C_DBLUE));
+    put(28, 2, a, attr(C_WHITE, C_DBLUE));
+    if (b) put(30, 2, b, attr(C_WHITE, C_DBLUE));
+    if (c) put(32, 2, c, attr(C_WHITE, C_DBLUE));
+    put(33, 36, "A>", attr(C_YELLOW, C_DBLUE));
+    for (;;) { uint32_t p = pressed(); if (p & (B_A | B_B)) return; }
+}
+
+/* text with a name in it: "<pre><name><post>" into one line */
+static char line1[48], line2[48], line3[48];
+static char *join(char *out, const char *a, const char *b, const char *c)
+{
+    int n = 0;
+    for (; *a && n < 38; a++) out[n++] = *a;
+    for (; b && *b && n < 38; b++) out[n++] = *b;
+    for (; c && *c && n < 38; c++) out[n++] = *c;
+    out[n] = 0;
+    return out;
+}
+
+static int yes_no(void)
+{
+    int cur = 0;
+    for (;;) {
+        fill(30, 28, 10, attr(C_WHITE, C_DBLUE)); fill(31, 28, 10, attr(C_WHITE, C_DBLUE));
+        put(30, 30, "YES", cur == 0 ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_DBLUE));
+        put(31, 30, "NO", cur == 1 ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_DBLUE));
+        uint32_t p = pressed();
+        if (p & (B_UP | B_DOWN)) cur ^= 1;
+        if (p & B_A) return cur == 0;
+        if (p & B_B) return 0;
+    }
+}
+
+static void ask_box(const char *a, const char *b)
+{
+    for (int r = 26; r < 34; r++) fill(r, 0, COLS, attr(C_WHITE, C_DBLUE));
+    fill(26, 0, COLS, attr(C_YELLOW, C_DBLUE));
+    put(28, 2, a, attr(C_WHITE, C_DBLUE));
+    if (b) put(29, 2, b, attr(C_WHITE, C_DBLUE));
+}
+
+/* which move to forget for the new one: 0-3, or -1 to give up */
+static int pick_forget(evo_result *r, uint16_t move, const char *name)
+{
+    int cur = 0, hgss = r->nds && r->nds->game == NDS_HGSS;
+    for (;;) {
+        cls();
+        title_bar("FORGET A MOVE");
+        put(3, 2, name, attr(C_YELLOW, C_BG));
+        put(5, 2, "WHICH MOVE SHOULD BE FORGOTTEN?", attr(C_WHITE, C_BG));
+        for (int i = 0; i < 5; i++) {
+            uint16_t m = i < 4 ? r->moves[i] : move;
+            uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(i < 4 ? C_WHITE : C_LBLUE, C_PANEL);
+            int row = 8 + i * 2 + (i == 4);
+            fill(row, 2, 34, a);
+            put(row, 3, m ? move_name(m) : "-", a);
+            if (m) { put(row, 24, "PP", a); putnum(row, 27, (uint32_t)move_pp(r->gen, m), a); }
+            if (i == 4) put(row, 31, "NEW", a);
+        }
+        status("A FORGET IT   B KEEP ALL MOVES");
+        uint32_t p;
+        while (!(p = pressed())) ;
+        if (p & B_UP) cur = (cur + 4) % 5;
+        if (p & B_DOWN) cur = (cur + 1) % 5;
+        if (p & B_B) return -1;
+        if (p & B_A) {
+            if (cur == 4) return -1;
+            if (evo_is_hm(r->gen, hgss, r->moves[cur])) { status("HM MOVES CAN'T BE FORGOTTEN NOW."); pause(90); continue; }
+            return cur;
+        }
+    }
+}
+
+/* as the games ask, for each move the new species wants */
+static void learn_moves(evo_result *r, int mode, side *l, side *rr, int focus)
+{
+    char name[24];
+    scpy(name, nick);
+    for (int i = 0; i < r->nlearned; i++) say(join(line1, name, " LEARNED ", move_name(r->learned[i])), "", 0);
+    for (int i = 0; i < r->nask; i++) {
+        uint16_t m = r->ask[i];
+        const char *mn = move_name(m);
+        for (;;) {
+            say(join(line1, name, " IS TRYING TO", 0), join(line2, "LEARN ", mn, "."), 0);
+            say(join(line1, "BUT ", name, " CAN'T LEARN"), "MORE THAN FOUR MOVES.", 0);
+            ask_box(join(line1, "DELETE AN OLDER MOVE TO MAKE", 0, 0), join(line2, "ROOM FOR ", mn, "?"));
+            int forget = -1;
+            if (yes_no()) {
+                forget = pick_forget(r, m, name);
+                draw_mons(mode, l, rr, focus);
+                status("");
+            }
+            if (forget >= 0) {
+                char old[16];
+                scpy(old, move_name(r->moves[forget]));
+                evo_learn(r, m, forget);
+                say("1, 2, AND... POOF!", join(line1, name, " FORGOT ", old), join(line2, "AND... ", name, " LEARNED"));
+                say(join(line1, mn, "!", 0), 0, 0);
+                break;
+            }
+            ask_box(join(line1, "STOP LEARNING ", mn, "?"), 0);
+            if (yes_no()) { say(join(line1, name, " DID NOT LEARN", 0), join(line2, mn, ".", 0), 0); break; }
+        }
+    }
+}
+
+/* Karrablast and Shelmet: the last one sent each way, until traded for each other */
+typedef struct { int valid; side *in; int box, slot; uint16_t species; } pending;
+static pending pend[2];
+
+static uint16_t species_at(side *s, int box, int slot)
+{
+    view v; look(s, box, slot, &v);
+    return v.present && !v.egg ? v.species : 0;
+}
+
+static void show_evolution(evo_result *r, side *where, int mode, side *l, side *rr, int focus)
+{
+    char name[24];
+    scpy(name, nick);
+    draw_mons(mode, l, rr, focus);
+    say(join(line1, "WHAT? ", name, " IS EVOLVING!"), 0, 0);
+    pause(30);
+    say("CONGRATULATIONS! YOUR", join(line1, name, " EVOLVED INTO", 0), join(line2, species_name(r->to), "!", 0));
+    nickname(where, r->box, r->slot);
+    learn_moves(r, mode, l, rr, focus);
+}
+
+/* after a Pokemon has gone from src to dst by trade or Time Capsule */
+static void after_trade(int mode, side *src, side *dst, side *l, side *rr, int focus)
+{
+    evo_result r;
+    int box = last_box, slot = last_slot, ok = 0;
+    if (src->kind == K_BANK || dst->kind == K_BANK) return;
+    if (src->gen != dst->gen && !(src->kind == K_GB && dst->kind == K_GB)) return;   /* Pal Park, Poke Transfer */
+    nickname(dst, box, slot);
+    if (dst->kind == K_GB) ok = evo_gb(&dst->gb, box, slot, src->gen != dst->gen, &r);
+    else if (dst->kind == K_G3) ok = evo_g3(dst->g3, box, slot, &r);
+    else if (dst->gen == 5) {
+        uint16_t sp = species_at(dst, box, slot);
+        int dir = dst == rr;                   /* 1: sent left to right */
+        if (sp == 588 || sp == 616) {
+            pending *o = &pend[!dir];
+            uint16_t want = sp == 588 ? 616 : 588;
+            if (o->valid && o->in == src && species_at(src, o->box, o->slot) == want) {
+                /* traded for each other: both evolve */
+                ok = evo_nds(&dst->nds, box, slot, want, &r);
+                if (ok) show_evolution(&r, dst, mode, l, rr, focus);
+                nickname(src, o->box, o->slot);
+                ok = evo_nds(&src->nds, o->box, o->slot, sp, &r);
+                o->valid = 0;
+                if (ok) show_evolution(&r, src, mode, l, rr, focus);
+                return;
+            } else {
+                pend[dir].valid = 1; pend[dir].in = dst; pend[dir].box = box; pend[dir].slot = slot; pend[dir].species = sp;
+                return;
+            }
+        } else ok = evo_nds(&dst->nds, box, slot, 0, &r);
+    } else ok = evo_nds(&dst->nds, box, slot, 0, &r);
+    if (ok) show_evolution(&r, dst, mode, l, rr, focus);
+}
+
+/* a whole box by trade (or Time Capsule), one at a time so each can evolve */
+static int trade_box(int mode, side *src, side *dst, uint32_t *left, side *l, side *rr, int focus)
+{
+    int moved = 0, home = dst->box, cur = src->cur, pos = 0, b = 0;
+    int nb = nboxes(dst);
+    *left = 0;
+    if (!can_go(mode, src, dst)) return -1;
+    for (int i = 0; i < nslots(src); i++) {
+        int at = src->kind == K_GB ? pos : i;
+        view v; look(src, src->box, at, &v);
+        if (!v.present) { if (src->kind == K_GB) break; continue; }
+        int box = -1;
+        for (; b < nb; b++) {
+            int bx = (home + b) % nb;
+            if (src == dst && bx == src->box) continue;
+            if (dst->kind == K_GB ? gb_box_count(&dst->gb, bx) < GB_BOX_SLOTS : first_free(dst, bx) >= 0) { box = bx; break; }
+        }
+        if (box < 0) { *left |= 1u << i; pos++; continue; }
+        src->cur = at; dst->box = box;
+        int e = move_one(mode, src, dst);
+        dst->box = home;
+        if (e) { *left |= 1u << i; pos++; continue; }
+        moved++;
+        after_trade(mode, src, dst, l, rr, focus);
+    }
+    src->cur = cur;
+    return moved;
+}
 
 /* ---------------------------------------------------------------- Pokemon screen */
 static void draw_panel(side *p, int col, int focus)
@@ -477,14 +706,15 @@ static void run_mons(int mode, side *l, side *r)
         }
         if (p & B_A) {
             int e = move_one(mode, f, o);
-            if (e == E_OK) dirty = 1;
+            if (e == E_OK) { dirty = 1; after_trade(mode, f, o, l, r, focus); }
             draw_mons(mode, l, r, focus);
             if (e) show_error(E_TEXT[e]); else status(mode == M_TRANSFER ? "SENT" : "MOVED");
             shown = 1;
         }
         if (p & B_SELECT) {
             uint32_t left = 0;
-            int n = move_box(mode, f, o, &left);
+            int trade = f->kind != K_BANK && o->kind != K_BANK && (f->gen == o->gen || (f->kind == K_GB && o->kind == K_GB));
+            int n = trade ? trade_box(mode, f, o, &left, l, r, focus) : move_box(mode, f, o, &left);
             draw_mons(mode, l, r, focus);
             if (n == -1) show_error(E_TEXT[E_WAY]);
             else if (n == -2) show_error(E_TEXT[E_GIFT]);

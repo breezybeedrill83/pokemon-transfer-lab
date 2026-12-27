@@ -313,6 +313,9 @@ int nds_commit(nds_save *s)
         /* the bag (block 25), for the item PC */
         if (s->game == NDS_B2W2) g5_seal(s->raw, 0x18400, 0x9EC, 0x18DEE, L->table + 0x32);
         else g5_seal(s->raw, 0x18400, 0x9C0, 0x18DC2, L->table + 0x32);
+        /* the Pokedex (block 55 in BW, 54 in B2W2), for evolutions */
+        if (s->game == NDS_B2W2) g5_seal(s->raw, 0x21400, 0x4DC, 0x218DE, L->table + 0x6C);
+        else g5_seal(s->raw, 0x21600, 0x4D4, 0x21AD6, L->table + 0x6E);
         /* the table itself: CRC over its length, stored after it */
         {
             uint32_t chk = L->table + L->tablelen + 0xE;

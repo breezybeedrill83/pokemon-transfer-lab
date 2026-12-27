@@ -112,6 +112,21 @@ int gb_get(gb_save *s, int box, int slot, gb_mon *m)
 
 static int gen_of(const gb_save *s) { return s->gen; }
 
+int gb_put(gb_save *s, int box, int slot, const gb_mon *m)
+{
+    uint8_t *l;
+    int es = esize(s);
+    if (box < 0 || box >= s->boxes) return GB_ERR_RANGE;
+    l = box_list(s, box);
+    if (slot < 0 || slot >= l[0]) return GB_ERR_EMPTY;
+    l[1 + slot] = m->list_species;
+    cpy(l + 22 + slot * es, m->data, (uint32_t)es);
+    cpy(l + 22 + GB_BOX_SLOTS * es + slot * GB_NAME, m->ot, GB_NAME);
+    cpy(l + 22 + GB_BOX_SLOTS * (es + GB_NAME) + slot * GB_NAME, m->nick, GB_NAME);
+    s->dirty = 1;
+    return GB_OK;
+}
+
 void gb_info(const gb_save *s, const gb_mon *m, gb_mon_info *i)
 {
     clr((uint8_t *)i, sizeof *i);
@@ -346,6 +361,30 @@ int gb_transfer_box(gb_save *src, int sbox, gb_save *dst, int dbox, uint32_t *le
         moved++; k++;
     }
     return moved;
+}
+
+/* ---- names for the screen ---------------------------------------------- */
+int gb_text(const uint8_t *d, int n, char *out)
+{
+    int i, k = 0;
+    for (i = 0; i < n; i++) {
+        uint8_t c = d[i];
+        char o = '?';
+        if (c == 0x50) break;
+        if (c >= 0x80 && c <= 0x99) o = (char)('A' + c - 0x80);
+        else if (c >= 0xA0 && c <= 0xB9) o = (char)('A' + c - 0xA0);
+        else if (c >= 0xF6) o = (char)('0' + c - 0xF6);
+        else switch (c) {
+            case 0x7F: o = ' '; break; case 0x9A: o = '('; break; case 0x9B: o = ')'; break;
+            case 0x9C: o = ':'; break; case 0x9D: o = ';'; break; case 0xBA: o = 'E'; break;
+            case 0xE0: o = '\''; break; case 0xE3: o = '-'; break; case 0xE6: o = '?'; break;
+            case 0xE7: o = '!'; break; case 0xE8: case 0xF2: o = '.'; break; case 0xEF: o = 'M'; break;
+            case 0xF3: o = '/'; break; case 0xF4: o = ','; break; case 0xF5: o = 'F'; break;
+        }
+        out[k++] = o;
+    }
+    out[k] = 0;
+    return k;
 }
 
 /* ---- writing ----------------------------------------------------------- */

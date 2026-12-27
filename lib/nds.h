@@ -112,4 +112,11 @@ uint16_t nds_national3(uint16_t raw);
 /* Pal Park from a bare 80-byte Pokemon (the Box bank's); clears it if it goes */
 int nds_transfer34_raw(uint8_t *pk3, nds_save *dst, int dbox, int dslot, int year, int month, int day);
 
+/* ---- names for the screen (xfer34.c): to plain capitals, '?' for what the
+ * font lacks; out needs room for the characters plus 1 ---- */
+char nds_ascii(uint16_t unicode);
+int nds_text3(const uint8_t *gen3, int n, int lang, char *out);
+int nds_text4(const uint8_t *gen4, int bytes, char *out);
+int nds_text5(const uint8_t *utf16, int bytes, char *out);
+
 #endif

@@ -1,0 +1,43 @@
+slot 10 0 /Assets/nds/common/Platinum.nds
+slot 11 0 /Assets/nds/common/Diamond.nds
+press 35 A
+press 55 A
+press 75 A
+press 100 R
+press 112 l
+press 124 l
+press 136 L
+press 148 r
+press 160 r
+press 172 r
+press 184 U
+press 192 U
+press 200 U
+press 208 U
+press 216 U
+press 224 U
+press 232 U
+press 240 U
+press 248 U
+shot 262
+press 265 A
+shot 300
+press 305 A
+shot 345
+press 350 A
+shot 370
+press 375 A
+shot 390
+press 395 A
+shot 410
+press 415 A
+shot 440
+press 445 A
+shot 465
+press 470 A
+shot 485
+press 490 A
+shot 505
+press 520 t
+shot 640
+end 650

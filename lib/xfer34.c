@@ -332,3 +332,67 @@ int nds_transfer34_box(g3_save *src, int sbox, nds_save *dst, int dbox,
     }
     return moved;
 }
+
+/* ---- text for the screen ------------------------------------------------- */
+
+/* one Unicode character as the Lab's 8x8 font can show it (capitals) */
+char nds_ascii(uint16_t c)
+{
+    if (c >= 'a' && c <= 'z') return (char)(c - 32);
+    if (c >= 0x20 && c < 0x7F) return (char)c;
+    if (c >= 0xFF21 && c <= 0xFF3A) return (char)('A' + c - 0xFF21);     /* full-width letters */
+    if (c >= 0xFF41 && c <= 0xFF5A) return (char)('A' + c - 0xFF41);
+    if (c >= 0xFF10 && c <= 0xFF19) return (char)('0' + c - 0xFF10);
+    if (c == 0x3000) return ' ';
+    if (c == 0x2642 || c == 0x246D) return 'M';
+    if (c == 0x2640 || c == 0x246E) return 'F';
+    if (c == 0x2019 || c == 0x2018) return '\'';
+    if (c == 0x201C || c == 0x201D || c == 0xAB || c == 0xBB) return '"';
+    if (c == 0x2026) return '.';
+    if ((c >= 0xC0 && c <= 0xC5) || (c >= 0xE0 && c <= 0xE5)) return 'A';
+    if ((c >= 0xC8 && c <= 0xCB) || (c >= 0xE8 && c <= 0xEB)) return 'E';
+    if ((c >= 0xCC && c <= 0xCF) || (c >= 0xEC && c <= 0xEF)) return 'I';
+    if ((c >= 0xD2 && c <= 0xD6) || (c >= 0xF2 && c <= 0xF6)) return 'O';
+    if ((c >= 0xD9 && c <= 0xDC) || (c >= 0xF9 && c <= 0xFC)) return 'U';
+    if (c == 0xC7 || c == 0xE7) return 'C';
+    if (c == 0xD1 || c == 0xF1) return 'N';
+    if (c == 0xDF) return 'S';
+    return '?';
+}
+
+int nds_text3(const uint8_t *d, int n, int lang, char *out)
+{
+    int i;
+    for (i = 0; i < n; i++) {
+        uint16_t c = g3char(d[i], lang);
+        if (c == 0xFF) break;
+        out[i] = nds_ascii(c);
+    }
+    out[i] = 0;
+    return i;
+}
+
+int nds_text4(const uint8_t *d, int bytes, char *out)
+{
+    int i, k = 0;
+    for (i = 0; i + 1 < bytes; i += 2) {
+        uint16_t v = rd16(d + i), c;
+        if (v == 0xFFFF || v == 0) break;
+        c = v < G4_INT_COUNT ? G4_INT[v] : (v >= G4_KOR_START && v < G4_KOR_START + G4_KOR_COUNT) ? G4_KOR[v - G4_KOR_START] : '?';
+        out[k++] = nds_ascii(c);
+    }
+    out[k] = 0;
+    return k;
+}
+
+int nds_text5(const uint8_t *d, int bytes, char *out)
+{
+    int i, k = 0;
+    for (i = 0; i + 1 < bytes; i += 2) {
+        uint16_t c = rd16(d + i);
+        if (c == 0xFFFF || c == 0) break;
+        out[k++] = nds_ascii(c);
+    }
+    out[k] = 0;
+    return k;
+}

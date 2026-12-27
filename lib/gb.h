@@ -55,6 +55,8 @@ int  gb_open(gb_save *s, uint8_t *raw, uint32_t size);
 int  gb_box_count(gb_save *s, int box);
 int  gb_get(gb_save *s, int box, int slot, gb_mon *m);
 void gb_info(const gb_save *s, const gb_mon *m, gb_mon_info *i);
+/* write a changed entry back in place (an evolution) */
+int  gb_put(gb_save *s, int box, int slot, const gb_mon *m);
 void gb_box_info(gb_save *s, int box, int slot, gb_mon_info *i);
 uint16_t gb_trainer_id(gb_save *s);
 
@@ -70,5 +72,8 @@ int  gb_transfer(gb_save *src, int sbox, int sslot, gb_save *dst, int dbox);
 int  gb_transfer_box(gb_save *src, int sbox, gb_save *dst, int dbox, uint32_t *left, uint8_t why[20]);
 
 int  gb_commit(gb_save *s);
+
+/* a Gen 1/2 name as plain capitals for the screen (out: n+1 bytes) */
+int  gb_text(const uint8_t *name, int n, char *out);
 
 #endif

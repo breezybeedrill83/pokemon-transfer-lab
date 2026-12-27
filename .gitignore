@@ -38,3 +38,4 @@ test/pkhex/bin/
 *.pkhex.txt
 /gbtool
 /itemtool
+/evotool

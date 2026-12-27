@@ -66,6 +66,97 @@ if (cmd == "verify") {
         Console.WriteLine("legal " + string.Join(",", p.GetAllItems().ToArray()));
         Console.WriteLine("have " + string.Join(",", p.Items.Where(i => i.Count > 0).Select(i => $"{i.Index}x{i.Count}")));
     }
+} else if (cmd == "tradeevos") {
+    var trees = new[] { (1, EvolutionTree.Evolves1, 151), (2, EvolutionTree.Evolves2, 251), (3, EvolutionTree.Evolves3, 386), (4, EvolutionTree.Evolves4, 493), (5, EvolutionTree.Evolves5, 649) };
+    foreach (var (g, t, max) in trees)
+        for (ushort sp = 1; sp <= max; sp++)
+            foreach (var e in t.Forward.GetForward(sp, 0).Span)
+                if (e.Method.IsTrade) Console.WriteLine($"{g} {sp} {e.Species} {e.Method} {e.Argument}");
+} else if (cmd == "evodata") {
+    // data for lib/evo_tables.h: trade evolutions, names, learnsets, PP, abilities, move names
+    var trees = new[] { (1, EvolutionTree.Evolves1, 151), (2, EvolutionTree.Evolves2, 251), (3, EvolutionTree.Evolves3, 386), (4, EvolutionTree.Evolves4, 493), (5, EvolutionTree.Evolves5, 649) };
+    var involved = new SortedSet<ushort>();
+    var targets = new SortedSet<ushort>();
+    foreach (var (g, t, max) in trees)
+        for (ushort sp = 1; sp <= max; sp++)
+            foreach (var e in t.Forward.GetForward(sp, 0).Span)
+                if (e.Method.IsTrade) { Console.WriteLine($"evo {g} {sp} {e.Species} {e.Method} {e.Argument}"); involved.Add(sp); involved.Add(e.Species); targets.Add(e.Species); }
+    int[] langs12 = { 2, 3, 4, 5, 7 }; int[] langs3 = { 1, 2, 3, 4, 5, 7 }; int[] langs45 = { 1, 2, 3, 4, 5, 7, 8 };
+    foreach (var sp in involved) {
+        foreach (var l in langs12) { if (sp > 251) break;
+            var n = SpeciesName.GetSpeciesNameGeneration(sp, l, 1); var b1 = new byte[11]; StringConverter1.SetString(b1, n, 10, false);
+            var n2 = SpeciesName.GetSpeciesNameGeneration(sp, l, 2); var b2 = new byte[11]; StringConverter2.SetString(b2, n2, 10, l);
+            if (sp <= 151) Console.WriteLine($"name 1 {l} {sp} {Hex(b1)}");
+            Console.WriteLine($"name 2 {l} {sp} {Hex(b2)}"); }
+        foreach (var l in langs3) { if (sp > 386) break;
+            var n = SpeciesName.GetSpeciesNameGeneration(sp, l, 3); var b = new byte[10]; Array.Fill(b, (byte)0xFF);
+            StringConverter3.SetString(b, n, l == 1 ? 5 : 10, l, StringConverterOption.None); Console.WriteLine($"name 3 {l} {sp} {Hex(b)}"); }
+        foreach (var l in langs45) { if (sp > 493) break;
+            var n = SpeciesName.GetSpeciesNameGeneration(sp, l, 4); var b = new byte[22]; StringConverter4.SetString(b, n, 10, l, StringConverterOption.ClearZero); Console.WriteLine($"name 4 {l} {sp} {Hex(b)}"); }
+        foreach (var l in langs45) {
+            var n = SpeciesName.GetSpeciesNameGeneration(sp, l, 5); var b = new byte[22]; StringConverter5.SetString(b, n, 10, l, StringConverterOption.ClearZero); Console.WriteLine($"name 5 {l} {sp} {Hex(b)}"); }
+    }
+    var srcs = new (string, ILearnSource, int)[] { ("RB", LearnSource1RB.Instance, 151), ("Y", LearnSource1YW.Instance, 151), ("GS", LearnSource2GS.Instance, 251), ("C", LearnSource2C.Instance, 251),
+        ("RS", LearnSource3RS.Instance, 386), ("E", LearnSource3E.Instance, 386), ("FRLG", LearnSource3FR.Instance, 386), ("DP", LearnSource4DP.Instance, 493), ("PT", LearnSource4Pt.Instance, 493),
+        ("HGSS", LearnSource4HGSS.Instance, 493), ("BW", LearnSource5BW.Instance, 649), ("B2W2", LearnSource5B2W2.Instance, 649) };
+    foreach (var (name, src, max) in srcs)
+        foreach (var sp in targets) { if (sp > max) continue;
+            var ls = ((dynamic)src).GetLearnset(sp, (byte)0) as Learnset;
+            var mv = ls.GetAllMoves(); var lv = ls.GetAllLevels();
+            var parts = new List<string>(); for (int i = 0; i < mv.Length; i++) parts.Add($"{lv[i]}:{mv[i]}");
+            Console.WriteLine($"learn {name} {sp} " + string.Join(",", parts)); }
+    foreach (var (g, ctx, mx) in new[] { (1, EntityContext.Gen1, 165), (2, EntityContext.Gen2, 251), (3, EntityContext.Gen3, 354), (4, EntityContext.Gen4, 467), (5, EntityContext.Gen5, 559) })
+        Console.WriteLine($"pp {g} " + string.Join(",", Enumerable.Range(0, mx + 1).Select(m => MoveInfo.GetPP(ctx, (ushort)m))));
+    foreach (var sp in targets) {
+        if (sp <= 493) { var a = PersonalTable.Pt[sp]; var h = PersonalTable.HGSS[sp]; Console.WriteLine($"abil4 {sp} {a.Ability1} {a.Ability2} {h.Ability1} {h.Ability2}"); }
+        var b = PersonalTable.BW[sp]; var c = PersonalTable.B2W2[sp]; Console.WriteLine($"abil5 {sp} {b.Ability1} {b.Ability2} {b.AbilityH} {c.Ability1} {c.Ability2} {c.AbilityH}");
+    }
+} else if (cmd == "dexcheck") {
+    // dexcheck ORIG EVOLVED b:s...: PKHeX records each evolved Pokemon in ORIG's Pokedex;
+    // prints both Pokedex states for those species so they can be compared
+    var orig = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
+    var evo = SaveUtil.GetSaveFile(File.ReadAllBytes(args[2]));
+    var setdex = typeof(SaveFile).GetMethod("SetDex", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    var species = new SortedSet<ushort>();
+    foreach (var a in args.Skip(3)) {
+        var bs = a.Split(':'); var pk = evo.GetBoxSlotAtIndex(int.Parse(bs[0]) - 1, int.Parse(bs[1]) - 1);
+        setdex.Invoke(orig, new object[] { pk }); species.Add(pk.Species);
+    }
+    string Sig(SaveFile sv, ushort sp) {
+        var t = $"{sp} caught={sv.GetCaught(sp)} seen={sv.GetSeen(sp)}";
+        if (sv is SAV4 s4) t += $" g1={s4.Dex.GetSeenGenderFirst(sp)} g2={s4.Dex.GetSeenGenderSecond(sp)} lang=" + string.Concat(Enumerable.Range(0, 8).Select(i => s4.Dex.GetLanguageBitIndex(sp, i) ? "1" : "0"));
+        if (sv is SAV5 s5) t += " seen=" + string.Concat(Enumerable.Range(0, 4).Select(i => s5.Zukan.GetSeen(sp, i) ? "1" : "0")) + " disp=" + string.Concat(Enumerable.Range(0, 4).Select(i => s5.Zukan.GetDisplayed(sp, i) ? "1" : "0")) + " lang=" + string.Concat(Enumerable.Range(0, 6).Select(i => s5.Zukan.GetLanguageFlag(sp, i) ? "1" : "0"));
+        return t;
+    }
+    foreach (var sp in species) { Console.WriteLine("pkhex " + Sig(orig, sp)); Console.WriteLine("lab   " + Sig(evo, sp)); }
+} else if (cmd == "legalslots") {
+    var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
+    foreach (var a in args.Skip(2)) {
+        var bs = a.Split(':'); var pk = sav.GetBoxSlotAtIndex(int.Parse(bs[0]) - 1, int.Parse(bs[1]) - 1);
+        var la = new LegalityAnalysis(pk);
+        var mv = string.Join("/", pk.Moves.Select(m => m.ToString()));
+        Console.WriteLine($"{a} {pk.Species} {pk.Nickname} nick={pk.IsNicknamed} item={pk.HeldItem} abil={pk.Ability} moves={mv} {(la.Valid ? "legal" : "ILLEGAL | " + la.Report().Replace("\n", " / "))}");
+    }
+} else if (cmd == "prep") {
+    // prep SAVE OUT set:b:s:item:level ... clear:species ... : test fixtures made by PKHeX
+    var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
+    foreach (var a in args.Skip(3)) {
+        var w = a.Split(':');
+        if (w[0] == "set") {
+            int b = int.Parse(w[1]) - 1, sl = int.Parse(w[2]) - 1;
+            var pk = sav.GetBoxSlotAtIndex(b, sl);
+            if (pk is PK1 p1) p1.CatchRate = (byte)int.Parse(w[3]); else pk.HeldItem = int.Parse(w[3]);
+            if (w.Length > 4 && int.Parse(w[4]) > 0) { pk.CurrentLevel = (byte)int.Parse(w[4]); if (pk is PK1 q) q.Stat_LevelBox = pk.CurrentLevel; if (pk is PK2 q2) q2.Stat_Level = pk.CurrentLevel; }
+            pk.RefreshChecksum();
+            sav.SetBoxSlotAtIndex(pk, b, sl, EntityImportSettings.Verbatim);
+        } else if (w[0] == "clear") {
+            var sp = ushort.Parse(w[1]);
+            sav.SetCaught(sp, false); sav.SetSeen(sp, false);
+            if (sav is SAV4 s4) { s4.Dex.SetSeenGenderFirst(sp, 0); s4.Dex.SetSeenGenderSecond(sp, 0); for (int i = 0; i < 8; i++) s4.Dex.SetLanguageBitIndex(sp, i, false); }
+            if (sav is SAV5 s5) { s5.Zukan.ClearSeen(sp); s5.Zukan.SetCaught(sp, false); s5.Zukan.ClearDisplayed(sp); s5.Zukan.SetAllLanguage(sp, false); }
+        }
+    }
+    File.WriteAllBytes(args[2], sav.Write().ToArray());
 } else if (cmd == "conv45") {
     // conv45 SAVE BOX SLOT: print PKHeX's PK5 (decrypted) for that Gen 4 slot
     var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
