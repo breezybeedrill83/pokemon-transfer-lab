@@ -76,11 +76,16 @@ module pocket_files (
     logic [31:0] sb_wdata, sb_q;
     logic        sb_we;
     wire         bsel = bridge_addr[31:13] == 19'h0;
+    logic [31:0] stage_q_a;                  // the word at bridge_addr
+    // The Pocket's reads are pipelined like the template's command registers: the
+    // word given for a read is the one latched at the read before (bridge_rd comes
+    // after the bridge takes the data). So the word is latched on bridge_rd.
+    always_ff @(posedge clk_74a) if (bridge_rd && bsel) stage_rd_data <= stage_q_a;
 `ifdef VERILATOR
     logic [31:0] stage [0:2047];
     always_ff @(posedge clk_74a) begin
         if (bridge_wr && bsel) stage[bridge_addr[12:2]] <= bridge_wr_data;
-        stage_rd_data <= stage[bridge_addr[12:2]];
+        stage_q_a <= stage[bridge_addr[12:2]];
     end
     always_ff @(posedge clk) begin
         if (sb_we) stage[sb_addr] <= sb_wdata;
@@ -105,7 +110,7 @@ module pocket_files (
         .intended_device_family("Cyclone V"), .lpm_type("altsyncram")
     ) stage_ram (
         .clock0(clk_74a), .address_a(bridge_addr[12:2]), .data_a(bridge_wr_data),
-        .wren_a(bridge_wr && bsel), .q_a(stage_rd_data),
+        .wren_a(bridge_wr && bsel), .q_a(stage_q_a),
         .clock1(clk), .address_b(sb_addr), .data_b(sb_wdata), .wren_b(sb_we), .q_b(sb_q),
         .aclr0(1'b0), .aclr1(1'b0), .addressstall_a(1'b0), .addressstall_b(1'b0),
         .byteena_a(1'b1), .byteena_b(1'b1), .clocken0(1'b1), .clocken1(1'b1),
@@ -139,7 +144,7 @@ module pocket_files (
     always_ff @(posedge clk_74a) begin
         req_s <= {req_s[1:0], req_t};
         hrd_rd1 <= bridge_rd && bsel;
-        if (bridge_rd && bsel && bridge_addr[12:6] == 7'b1000000) cap[bridge_addr[5:2]] <= stage_rd_data;
+        if (bridge_rd && bsel && bridge_addr[12:6] == 7'b1000000) cap[bridge_addr[5:2]] <= stage_q_a;
         if (bridge_rd && bsel && !hrd_rd1) begin
             if (hrd_cnt != 16'hFFFF) hrd_cnt <= hrd_cnt + 1'b1;
             hrd_last <= bridge_addr[15:0];

@@ -122,10 +122,10 @@ static void apf_posedge()
     }
     case 1: {                                        // write: staging -> file, read as the bridge does
         if (apf.step == 0) { apf.n = (t->t_len + 3) / 4; apf.buf.assign(apf.n * 4, 0); apf.step = 1; apf.i = 0; }
-        else if (apf.i < apf.n) {
+        else if (apf.i <= apf.n) {
             uint32_t &w = rd_word;
-            if (bridge_read(apf.i * 4, &w)) {
-                uint32_t k = apf.i; apf.buf[k * 4] = w >> 24; apf.buf[k * 4 + 1] = w >> 16; apf.buf[k * 4 + 2] = w >> 8; apf.buf[k * 4 + 3] = w;
+            if (bridge_read(apf.i * 4, &w)) {          // (the answer is the word of the read before)
+                if (apf.i > 0) { uint32_t k = apf.i - 1; apf.buf[k * 4] = w >> 24; apf.buf[k * 4 + 1] = w >> 16; apf.buf[k * 4 + 2] = w >> 8; apf.buf[k * 4 + 3] = w; }
                 apf.i++;
             }
         } else {
@@ -150,11 +150,11 @@ static void apf_posedge()
     }
     case 3: {                                        // openfile: read the struct as the bridge does
         if (apf.step == 0) { apf.buf.assign(0x108, 0); apf.step = 1; apf.i = 0; }
-        else if (apf.i < 0x108 / 4) {
+        else if (apf.i <= 0x108 / 4) {
             uint32_t &w = rd_word;
-            if (bridge_read(0x1000 + apf.i * 4, &w)) {        // the struct pointer is 0x1000
-                {
-                    uint32_t k = apf.i;
+            if (bridge_read(0x1000 + apf.i * 4, &w)) {        // the struct pointer is 0x1000; answers lag one read
+                if (apf.i > 0) {
+                    uint32_t k = apf.i - 1;
                     apf.buf[k * 4] = w >> 24; apf.buf[k * 4 + 1] = w >> 16; apf.buf[k * 4 + 2] = w >> 8; apf.buf[k * 4 + 3] = w;
                     if (k == 0x100 / 4) *(uint32_t *)&apf.buf[0x100] = w;      // flags as a word
                     if (k == 0x104 / 4) *(uint32_t *)&apf.buf[0x104] = w;      // size as a word
