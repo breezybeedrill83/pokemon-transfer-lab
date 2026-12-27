@@ -86,4 +86,20 @@ int      nds_commit(nds_save *s);
 
 uint16_t nds_crc16(const uint8_t *d, uint32_t n);
 
+/* ---- Gen 4 -> Gen 5 (xfer45.c) ---- */
+enum nds_x {
+    NDS_X_OK = 0, NDS_X_EMPTY, NDS_X_BAD, NDS_X_EGG, NDS_X_HM, NDS_X_ITEM,
+    NDS_X_FULL, NDS_X_RANGE, NDS_X_GEN, NDS_X_OCCUPIED
+};
+int nds_bw_holdable(uint16_t item);
+int nds_level(uint16_t species, uint32_t exp);
+/* why a Gen 4 Pokemon can or can't go (NDS_X_OK if it can) */
+int nds_pk4_check(const uint8_t *pk4);
+int nds_pk4_to_pk5(const uint8_t *pk4, uint8_t *pk5, int year, int month, int day);
+int nds_transfer45(nds_save *src, int sbox, int sslot, nds_save *dst, int dbox, int dslot,
+                   int year, int month, int day);
+/* fills free slots from dbox on; why[i] gets each slot's reason */
+int nds_transfer45_box(nds_save *src, int sbox, nds_save *dst, int dbox,
+                       int year, int month, int day, uint32_t *left, uint8_t why[30]);
+
 #endif

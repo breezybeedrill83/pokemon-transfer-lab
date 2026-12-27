@@ -70,4 +70,16 @@ tests in `test/` expect copies of your own saves in `test/saves/` and
 Simulation scripts are in `core/sim/scripts/` and expect an SD-card folder
 laid out like the Pocket's (`/Assets/...`, `/Saves/...`).
 
-`lib/nds.h` is the start of the Gen 4/5 library (work in progress).
+## Gen 4 and 5
+
+`lib/nds.c` reads and writes Diamond, Pearl, Platinum, HeartGold, SoulSilver,
+Black, White, Black 2 and White 2 saves (moves within a generation), and
+`lib/xfer45.c` does Gen 4 -> 5 the way Poke Transfer does. Pokemon that know an
+HM, Eggs, and Pokemon holding an item Black/White lack (or mail, or Arceus with
+a plate) stay behind and are reported. `tools/ndstool.c` is the command-line
+tool; `test/run_nds_tests.py` tests it against saves in `test/ds/` and, with
+the checker in `test/pkhex/`, against PKHeX.
+
+`lib/nds_tables.h` is game data (experience curves, growth rates, the Gen 4
+character set, Gen 5 PP and held items) generated from PKHeX's source by
+`tools/gen_nds_tables.py`.
