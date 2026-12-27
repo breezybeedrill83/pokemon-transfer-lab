@@ -83,6 +83,13 @@ the checker in `test/pkhex/`, against PKHeX.
 `lib/xfer34.c` does Gen 3 -> 4 the way Pal Park does (same refusals: HMs,
 Eggs, items that can't come forward).
 
-`lib/nds_tables.h` and `lib/g34_tables.h` are game data (experience curves, growth rates, the Gen 4
+## Gen 1 and 2
+
+`lib/gb.c` reads and writes Red, Blue, Yellow, Gold, Silver and Crystal saves
+(international versions) and does the Time Capsule both ways: Gen 2 Pokemon,
+Pokemon that know a Gen 2 move, and Eggs stay in Gen 2. A Pokemon going to
+Gen 1 arrives with full HP. `tools/gbtool.c` and `test/run_gb_tests.py`.
+
+`lib/nds_tables.h`, `lib/g34_tables.h` and `lib/gb_tables.h` are game data (experience curves, growth rates, the Gen 4
 character set, Gen 5 PP and held items) generated from PKHeX's source by
-`tools/gen_nds_tables.py` and `tools/gen_g34_tables.py`.
+`tools/gen_nds_tables.py`, `tools/gen_g34_tables.py` and `tools/gen_gb_tables.py`.

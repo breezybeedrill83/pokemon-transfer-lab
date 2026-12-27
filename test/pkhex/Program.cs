@@ -8,7 +8,7 @@ if (cmd == "verify") {
         Console.WriteLine($"{path} {sav.Version} checksums={(sav.ChecksumsValid ? "valid" : "INVALID")}");
         Console.WriteLine(sav.ChecksumInfo.Replace("\n", " | "));
         var sb = new System.Text.StringBuilder();
-        for (int b = 0; b < sav.BoxCount; b++) for (int s = 0; s < 30; s++) {
+        for (int b = 0; b < sav.BoxCount; b++) for (int s = 0; s < sav.BoxSlotCount; s++) {
             var pk = sav.GetBoxSlotAtIndex(b, s);
             if (pk.Species == 0) continue;
             sb.Append($"{b+1}:{s+1}:{pk.Species}:{pk.PID:X8}:{(pk.ChecksumValid?1:0)}:{(pk.IsEgg?1:0)}\n");
@@ -17,7 +17,7 @@ if (cmd == "verify") {
     }
 } else if (cmd == "conv45all") {
     var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
-    for (int b = 0; b < sav.BoxCount; b++) for (int s = 0; s < 30; s++) {
+    for (int b = 0; b < sav.BoxCount; b++) for (int s = 0; s < sav.BoxSlotCount; s++) {
         var pk = (PK4)sav.GetBoxSlotAtIndex(b, s);
         if (pk.Species == 0) continue;
         var pk5 = pk.ConvertToPK5();
@@ -27,7 +27,7 @@ if (cmd == "verify") {
     }
 } else if (cmd == "conv34all") {
     var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
-    for (int b = 0; b < sav.BoxCount; b++) for (int s = 0; s < 30; s++) {
+    for (int b = 0; b < sav.BoxCount; b++) for (int s = 0; s < sav.BoxSlotCount; s++) {
         var pk = (PK3)sav.GetBoxSlotAtIndex(b, s);
         if (pk.Species == 0) continue;
         var pk4 = pk.ConvertToPK4();
@@ -39,12 +39,21 @@ if (cmd == "verify") {
     // legal SAVE BOX...: legality of each Pokemon in those boxes
     var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
     foreach (var bs in args.Skip(2)) { int b = int.Parse(bs) - 1;
-        for (int s = 0; s < 30; s++) {
+        for (int s = 0; s < sav.BoxSlotCount; s++) {
             var pk = sav.GetBoxSlotAtIndex(b, s);
             if (pk.Species == 0) continue;
             var la = new LegalityAnalysis(pk);
             Console.WriteLine($"{b+1}:{s+1} {pk.Species} {(la.Valid ? "legal" : "ILLEGAL")}" + (la.Valid ? "" : " | " + la.Report().Replace("\n", " / ")));
         }
+    }
+} else if (cmd == "conv12all") {
+    // Time Capsule: every Pokemon of a Gen 1 save as PK2, or of a Gen 2 save as PK1
+    var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
+    for (int b = 0; b < sav.BoxCount; b++) for (int s = 0; s < sav.BoxSlotCount; s++) {
+        var pk = sav.GetBoxSlotAtIndex(b, s);
+        if (pk.Species == 0) continue;
+        if (pk is PK1 p1) { var c = p1.ConvertToPK2(); Console.WriteLine($"{b+1}:{s+1}:{Hex(c.Data[..32])}:{Hex(c.OriginalTrainerTrash)}:{Hex(c.NicknameTrash)}"); }
+        else if (pk is PK2 p2) { var c = p2.ConvertToPK1(); Console.WriteLine($"{b+1}:{s+1}:{Hex(c.Data[..33])}:{Hex(c.OriginalTrainerTrash)}:{Hex(c.NicknameTrash)}"); }
     }
 } else if (cmd == "conv45") {
     // conv45 SAVE BOX SLOT: print PKHeX's PK5 (decrypted) for that Gen 4 slot

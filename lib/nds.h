@@ -89,7 +89,9 @@ uint16_t nds_crc16(const uint8_t *d, uint32_t n);
 /* ---- Gen 4 -> Gen 5 (xfer45.c) ---- */
 enum nds_x {
     NDS_X_OK = 0, NDS_X_EMPTY, NDS_X_BAD, NDS_X_EGG, NDS_X_HM, NDS_X_ITEM,
-    NDS_X_FULL, NDS_X_RANGE, NDS_X_GEN, NDS_X_OCCUPIED
+    NDS_X_FULL, NDS_X_RANGE, NDS_X_GEN, NDS_X_OCCUPIED,
+    NDS_X_SPECIES,      /* not in the older generation */
+    NDS_X_MOVE          /* knows a move the older generation lacks */
 };
 int nds_bw_holdable(uint16_t item);
 int nds_level(uint16_t species, uint32_t exp);
