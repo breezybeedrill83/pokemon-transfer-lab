@@ -731,7 +731,6 @@ static void draw_summary(side *p, int page, const summary *o, const view *v)
         int r = 8;
         put(r, 2, "OT", attr(C_GREY, C_BG)); put(r, 14, o->ot, o->ot_gender == 1 ? attr(C_PINK, C_BG) : o->ot_gender == 0 ? attr(C_LBLUE, C_BG) : w); r++;
         rownum(r, "ID NO.", o->tid);
-        if (o->gen >= 3) { put(r, 22, "SID", attr(C_GREY, C_BG)); putnum(r, 26, o->sid, w); }
         r += 2;
         if (o->gen >= 2) { row(r++, "ITEM", o->item ? item_name_gen(o->gen, o->item) : "NONE", w); }
         if (o->nature >= 0) row(r++, "NATURE", nature_name(o->nature), w);
