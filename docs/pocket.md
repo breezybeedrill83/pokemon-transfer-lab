@@ -1,0 +1,81 @@
+# The Pocket core
+
+**Status: first hardware build. Never yet run on a Pocket.** Everything below
+was checked in simulation only. Keep your own copies of your saves before using
+it, and treat the first runs as a test.
+
+## Installing
+
+1. Download `pokemon-transfer-lab-pocket.zip` from the latest
+   [release](https://github.com/breezybeedrill83/pokemon-transfer-lab/releases).
+2. Copy its `Cores` and `Platforms` folders onto the SD card **by merging**:
+   * The zip's `Cores` folder holds only `breezybeedrill83.PokemonTransferLab`.
+     If the SD card's `Cores` folder is *replaced* rather than merged, every
+     other core is removed, BreezyDS included.
+   * `Platforms` holds `ptlab.json` plus standard `gb`, `gbc`, `gba` and `nds`
+     files. Merging is fine. Replacing the folder would remove other cores'
+     platform files.
+3. The core appears in openFPGA under **Game Boy Advance** (the first of its
+   platforms) as *Pokemon Transfer Lab*.
+
+## Using it
+
+* **Picking games:** open the Pocket menu → *Load Cartridge A (Game Boy / Game
+  Boy Color / GBA / DS)* and pick a ROM; do the same for B. The Lab finds the
+  save in `/Saves/<platform>/common/` by itself. The pick is remembered next
+  time. The last one picked for A (or B) is the one used.
+* **The cartridge in the slot:** press SELECT on the cartridge screen (Gen 1–3
+  only).
+* **Buttons:**
+
+  | Button | Does |
+  |---|---|
+  | A | choose / move |
+  | B | back |
+  | X | summary |
+  | Y | Pokémon Box / gift box |
+  | L / R | change box |
+  | SELECT | whole box |
+  | START | save |
+
+* **Files the Lab makes:**
+  * `/Saves/ptlab/common/Pokemon Box.ptb`: the Gen 3 Box. It is made the first
+    time if missing. A damaged one is never overwritten (Box mode is turned off
+    instead).
+  * `/Saves/ptlab/common/backup/<platform>/<save>` and `backup/cart/<title>.sav`:
+    the save as it was before the Lab's last write to it.
+  * If the Pocket won't create the `ptlab` folders, backups go next to the save
+    as `<save>.ptlbak`, and the Box goes to
+    `/Saves/gba/common/Pokemon Transfer Lab Box.ptb`.
+  * **If no backup can be made, nothing is saved.**
+
+## How it's built (`core/pocket/`)
+
+| Part | File | What it does |
+|---|---|---|
+| Top level | `fpga/core/core_top.v` | From Analogue's openFPGA template. Clocks: 29.7 MHz SoC, 7.425 MHz video (400×300, 320×288 seen, ~62 Hz), 74.25 MHz bridge. |
+| WORK memory | `psram32.sv` | The two PSRAM chips side by side (32 bits an access), in their power-up asynchronous mode. 2 MiB used. |
+| Files | `pocket_files.sv` | The firmware's file commands as APF target commands (0x0180/0x0184/0x0190/0x0192). Data passes through an 8 KiB staging RAM that APF reads and writes with no wait states, 8 KiB at a time. |
+| Slots | `dist/.../data.json` | ROM pickers (deferload: the ROM itself is never loaded, only its path is asked for) and four slots with no file (Save A/B, Backup, Box) that the Lab opens by path. |
+| Cartridge | `../rtl/cart_bus.sv` | Pin timing. `cartridge_adapter: 0` (power on, as CartTools). Game Boy /RES driven high, as CartTools does. |
+| Bridge commands | `fpga/core/core_bridge_cmd.v` | The template's, plus 0x00B1 (cartridge notice) answered OK. |
+
+**Tested in simulation:** `core/pocket/sim/` runs `pocket_files` and `psram32`
+against a model of APF and of the PSRAM chips. The PSRAM model gives data only
+70 ns after OE#, needs WE# low 45 ns, and faults any bus fight or address change
+on the ADV# edge. 13 checks pass with no faults: the ROM's path, open, create
+with size, 128 KiB read byte for byte, a 7-byte read that leaves the next bytes
+alone, chunked and whole writes, a missing file, and an unknown slot. CI runs it
+on every push.
+
+**Not known until it runs on a Pocket:**
+* the bridge's read timing (the staging RAM answers 1–2 cycles after the address);
+* whether `/Saves/ptlab/...` folders get created;
+* the PSRAM in asynchronous mode at these timings;
+* the cartridge bus.
+
+## Building
+
+CI does it: the `pocket` job builds the firmware, runs Quartus 21.1 Lite in the
+`raetro/quartus:21.1` container, turns `ap_core.rbf` into `bitstream.rbf_r` and
+zips `core/pocket/dist` with it (`tools/package_core.sh`).

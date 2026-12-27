@@ -101,19 +101,13 @@ module lab_soc #(
     wire sel_io   = mem_addr[31:28] == 4'h3;
 
     // ---------------------------------------------------------------- RAM
-    logic [31:0] ram [0:RAM_WORDS-1];
-    initial $readmemh(FIRMWARE, ram);
     logic [31:0] ram_q;
     logic        ram_ack;
-    always_ff @(posedge clk) begin
-        ram_ack <= 1'b0;
-        if (mem_valid && sel_ram && !ram_ack) begin
-            ram_q <= ram[mem_addr[$clog2(RAM_WORDS)+1:2]];
-            for (int b = 0; b < 4; b++)
-                if (mem_wstrb[b]) ram[mem_addr[$clog2(RAM_WORDS)+1:2]][8*b +: 8] <= mem_wdata[8*b +: 8];
-            ram_ack <= 1'b1;
-        end
-    end
+    bram_sp_be #(.WORDS(RAM_WORDS), .INIT(FIRMWARE)) ram (
+        .clk(clk), .addr(mem_addr[$clog2(RAM_WORDS)+1:2]),
+        .we(mem_valid && sel_ram && !ram_ack && |mem_wstrb), .be(mem_wstrb),
+        .wdata(mem_wdata), .q(ram_q));
+    always_ff @(posedge clk) ram_ack <= mem_valid && sel_ram && !ram_ack;
 
     // ---------------------------------------------------------------- WORK
     assign work_req   = mem_valid && sel_work && !work_ack;
@@ -126,19 +120,15 @@ module lab_soc #(
     // Two 16-bit cells per 32-bit word: cell 2k in bits 15:0, cell 2k+1 in 31:16.
     // (PicoRV32 gives word addresses; halfword stores come as byte enables.)
     localparam COLS = 40, ROWS = 36;
-    logic [31:0] vram [0:COLS*ROWS/2-1];
-    initial for (int i = 0; i < COLS*ROWS/2; i++) vram[i] = 32'h0F200F20;
-    logic [31:0] vram_cpu_q;
+    // The CPU only writes it (reads give 0); the video reads it.
+    logic [31:0] vram_cpu_q, vram_q;
     logic        vram_ack;
-    always_ff @(posedge clk) begin
-        vram_ack <= 1'b0;
-        if (mem_valid && sel_vram && !vram_ack) begin
-            vram_cpu_q <= vram[mem_addr[11:2]];
-            for (int b = 0; b < 4; b++)
-                if (mem_wstrb[b]) vram[mem_addr[11:2]][8*b +: 8] <= mem_wdata[8*b +: 8];
-            vram_ack <= 1'b1;
-        end
-    end
+    logic [10:0] cell_idx;
+    assign vram_cpu_q = 32'h0;
+    bram_sdp_be #(.WORDS(1024)) vram (
+        .clk(clk), .waddr(mem_addr[11:2]), .we(mem_valid && sel_vram && !vram_ack && |mem_wstrb),
+        .be(mem_wstrb), .wdata(mem_wdata), .raddr(cell_idx[10:1]), .q(vram_q));
+    always_ff @(posedge clk) vram_ack <= mem_valid && sel_vram && !vram_ack;
 
     // ---------------------------------------------------------------- IO
     logic [31:0] io_q;
@@ -229,7 +219,6 @@ module lab_soc #(
     logic [7:0]  glyph_row;
     logic [2:0]  px;
     logic        vis;
-    logic [10:0] cell_idx;
     assign cell_idx = vc[8:3] * COLS + hc[8:3];
     always_ff @(posedge clk) begin
         if (!resetn) begin hc <= 0; vc <= 0; frames <= 0; end
@@ -241,7 +230,7 @@ module lab_soc #(
                 if (vc == VV - 1) frames <= frames + 1;
             end else hc <= hc + 1;
             // stage 1: tcell and glyph row
-            tcell <= cell_idx[0] ? vram[cell_idx[10:1]][31:16] : vram[cell_idx[10:1]][15:0];
+            tcell <= cell_idx[0] ? vram_q[31:16] : vram_q[15:0];   // cell_idx held since the last pixel
             px        <= hc[2:0];
             vis       <= hc < HV && vc < VV;
             vga_hs    <= hc >= HV + 16 && hc < HV + 48;
