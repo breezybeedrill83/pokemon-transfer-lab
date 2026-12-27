@@ -134,10 +134,12 @@ module pocket_files (
     logic [30:0] tcnt;
     logic [15:0] hrd_cnt, hrd_last;          // the Pocket's reads of the staging RAM during a request
     logic        hrd_rd1;
+    (* ramstyle = "logic" *) logic [31:0] cap [0:15];   // the first 16 words the Pocket read of the open-file struct
 
     always_ff @(posedge clk_74a) begin
         req_s <= {req_s[1:0], req_t};
         hrd_rd1 <= bridge_rd && bsel;
+        if (bridge_rd && bsel && bridge_addr[12:6] == 7'b1000000) cap[bridge_addr[5:2]] <= stage_rd_data;
         if (bridge_rd && bsel && !hrd_rd1) begin
             if (hrd_cnt != 16'hFFFF) hrd_cnt <= hrd_cnt + 1'b1;
             hrd_last <= bridge_addr[15:0];
@@ -167,6 +169,7 @@ module pocket_files (
         case (tst)
         T_IDLE: if (req_s[2] != req_s[1]) begin
             hrd_cnt <= 16'd0; hrd_last <= 16'hFFFF;
+            for (int i = 0; i < 16; i++) cap[i] <= 32'h0;
             target_dataslot_id         <= rq_id;
             target_dataslot_slotoffset <= rq_off;
             target_dataslot_bridgeaddr <= 32'h0;
@@ -201,6 +204,7 @@ module pocket_files (
     end
 
     initial begin
+        for (int i = 0; i < 16; i++) cap[i] = 32'h0;
         hrd_cnt = 16'd0; hrd_last = 16'hFFFF; hrd_rd1 = 1'b0; rs_watch = 32'd0;
         tst = T_IDLE; done_t = 1'b0; req_s = 3'b0; scan_i = 4'd0; scan_ph = 2'd0;
         scan_passes = 8'd0; a_sel = 2'd0; b_sel = 2'd0;
@@ -238,7 +242,7 @@ module pocket_files (
         E_IDLE, E_ASK, E_WAIT, E_AFTER,
         E_S2W_ADDR, E_S2W_Q, E_S2W_WR,           // staging -> WORK
         E_W2S_RD, E_W2S_WR,                      // WORK -> staging
-        E_STRUCT, E_FINISH
+        E_STRUCT, E_FINISH, E_CAP
     } est_t;
     est_t        est;
     logic [15:0] cmd;
@@ -248,7 +252,9 @@ module pocket_files (
     logic [31:0] pos, total, off, n;             // bytes done, bytes asked, file offset, this chunk
     logic [11:0] wi, wcnt;                       // word in chunk, words in chunk (up to 2048)
     logic [31:0] flags, size_param;
-    logic [10:0] sbase;                          // staging word where WORK copies start
+    logic [10:0] sbase;
+    logic [4:0]  ci;
+    logic        alt;                            // 0x8192: open-file with the path's words not byte-swapped (a test)                             // word of the capture being copied                          // staging word where WORK copies start
     est_t        after_copy;
 
     always_comb begin
@@ -276,7 +282,8 @@ module pocket_files (
             file_size <= 32'd0;
         end else case (est)
         E_IDLE: if (file_start) begin
-            cmd <= file_cmd;
+            cmd <= file_cmd == 16'h8192 ? 16'h0192 : file_cmd;
+            alt <= file_cmd == 16'h8192;
             rq_id <= id;
             waddr <= file_addr[20:2];
             total <= file_len; off <= file_offset; pos <= 32'd0;
@@ -284,7 +291,7 @@ module pocket_files (
             if (!id_ok) begin file_result <= 8'd2; file_done <= 1'b1; end
             else begin
                 own_work <= 1'b1;
-                case (file_cmd)
+                case (file_cmd == 16'h8192 ? 16'h0192 : file_cmd)
                 16'h0190: begin rq_kind <= 2'd2; rq_off <= 0; rq_len <= 0; est <= E_ASK; end
                 16'h0192: begin                      // the path from WORK, then the two words
                     rq_kind <= 2'd3; rq_off <= 0; rq_len <= 0;
@@ -319,7 +326,8 @@ module pocket_files (
         E_WAIT: if (done_s[2] != done_s[1]) begin
             // open-file: 1 is "created", not a failure
             if (rs_err != 0 && !(cmd == 16'h0192 && rs_err == 3'd1)) begin
-                file_result <= {5'd0, rs_err}; file_size <= cmd == 16'h0192 ? rs_watch : rs_size; est <= E_FINISH;
+                file_result <= {5'd0, rs_err}; file_size <= cmd == 16'h0192 ? rs_watch : rs_size;
+                ci <= 5'd0; est <= cmd == 16'h0192 ? E_CAP : E_FINISH;
             end else case (cmd)
                 16'h0190: begin wi <= 0; wcnt <= 12'd64; sb_addr <= 0; n <= 32'd256; after_copy <= E_FINISH; est <= E_S2W_ADDR;
                                 file_result <= 8'd0; file_size <= rs_size; end
@@ -353,13 +361,20 @@ module pocket_files (
                 m_req <= 1'b1; m_we <= 1'b0; m_be <= 4'b1111; m_addr <= waddr + 19'(wi);
             end else if (m_ack) begin
                 m_req <= 1'b0;
-                sb_we <= 1'b1; sb_addr <= sbase + wi[10:0]; sb_wdata <= swap(m_rdata);
+                sb_we <= 1'b1; sb_addr <= sbase + wi[10:0]; sb_wdata <= alt ? m_rdata : swap(m_rdata);
                 est <= E_W2S_WR;
             end
         end
         E_W2S_WR: begin
             if (wi + 1'b1 == wcnt) begin wi <= wcnt; est <= after_copy; end
             else begin wi <= wi + 1'b1; est <= E_W2S_RD; end
+        end
+        // a failed open: what the Pocket read, as it got it, to WORK at the path + 0x300
+        E_CAP: begin
+            if (ci == 5'd16) est <= E_FINISH;
+            else if (!m_req) begin
+                m_req <= 1'b1; m_we <= 1'b1; m_be <= 4'b1111; m_addr <= waddr + 19'd192 + 19'(ci); m_wdata <= cap[ci[3:0]];
+            end else if (m_ack) begin m_req <= 1'b0; ci <= ci + 1'b1; end
         end
         E_FINISH: begin own_work <= 1'b0; file_done <= 1'b1; est <= E_IDLE; end
         default: est <= E_IDLE;

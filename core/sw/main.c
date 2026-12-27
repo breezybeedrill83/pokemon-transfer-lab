@@ -119,15 +119,33 @@ static void pause(int frames) { while (frames--) wait_frame(); }
 /* ---------------------------------------------------------------- file commands */
 static int open_result;                     /* the last open's answer */
 static uint32_t open_watch;
+static const uint8_t *open_cap;             /* a failed open: the words the Pocket read, as it got them */
+static int open_alt;                        /* 1: the Pocket took paths only without the byte swap */
+static int open_alt_tried;
+static int file_cmd_raw(uint32_t cmd, uint32_t slot, void *addr, uint32_t len, uint32_t off);
 static int file_cmd(uint32_t cmd, uint32_t slot, void *addr, uint32_t len, uint32_t off)
+{
+    if (cmd != CMD_OPEN_FILE) return file_cmd_raw(cmd, slot, addr, len, off);
+    int r = file_cmd_raw(open_alt ? 0x8192 : CMD_OPEN_FILE, slot, addr, len, off);
+    if (r == 4 && !open_alt) {                  /* a test: the other byte order */
+        uint32_t w = open_watch; const uint8_t *c = open_cap;
+        int r2 = file_cmd_raw(0x8192, slot, addr, len, off);
+        open_alt_tried = 1;
+        if (r2 == 0 || r2 == 1 || r2 == 3) { open_alt = 1; r = r2; }
+        else { open_watch = w; open_cap = c; open_result = r; }
+    }
+    return r;
+}
+static int file_cmd_raw(uint32_t cmd, uint32_t slot, void *addr, uint32_t len, uint32_t off)
 {
     IO_FSLOT = slot; IO_FADDR = (uint32_t)addr; IO_FLEN = len; IO_FOFF = off;
     IO_FCMD = cmd;
     while (IO_FSTAT & 1) ;
     int res = (int)((IO_FSTAT >> 8) & 0xFF);
-    if (cmd == CMD_OPEN_FILE) {
+    if (cmd == CMD_OPEN_FILE || cmd == 0x8192) {
         open_result = res;
-        open_watch = res ? IO_FSIZE : 0;        /* a failed open: the Pocket's reads of the request, count << 16 | last address */
+        open_watch = res ? IO_FSIZE : 0;
+        open_cap = res ? (const uint8_t *)addr + 0x300 : 0;        /* a failed open: the Pocket's reads of the request, count << 16 | last address */
     }
     return res;
 }
@@ -1514,6 +1532,7 @@ static const char *load_error(int e)
     case 4: return "THAT SAVE IS AN ODD SIZE";
     case 6: return "THAT ISN'T A GEN 1-5 SAVE";
     case 7: return "THE CARTRIDGE'S SAVE ISN'T VALID";
+    case 8: return "THE BOX FILE COULDN'T BE OPENED";
     }
     if (e >= 100) return cart_error(e - 100);
     return "COULDN'T READ THE SAVE";
@@ -1539,6 +1558,27 @@ static void watch_text(char *o)
     o[j] = 0;
 }
 
+/* the path as the Pocket got it (first 40 bytes; '.' for a byte that isn't a letter) and its first word in hex */
+static void got_lines(char *a, char *b)
+{
+    int j = 0;
+    for (int w = 0; w < 10 && j < 38; w++) {
+        uint32_t v = ((const volatile uint32_t *)open_cap)[w];
+        for (int k = 3; k >= 0 && j < 38; k--) {
+            char c = (char)(v >> (8 * k));
+            if (c == 0) goto done;
+            a[j++] = c >= 32 && c < 127 ? c : '.';
+        }
+    }
+done:
+    a[j] = 0;
+    uint32_t v = ((const volatile uint32_t *)open_cap)[0];
+    const char *h = "FIRST WORD ";
+    int n = 0;
+    for (; h[n]; n++) b[n] = h[n];
+    hex4(b + n, v >> 16); hex4(b + n + 4, v & 0xFFFF);
+}
+
 static void show_load_error(int e, const char *path)
 {
     static const char *const ANSWER[8] = { "OK", "CREATED", "BAD SLOT", "NOT FOUND", "MALFORMED PATH",
@@ -1560,7 +1600,15 @@ static void show_load_error(int e, const char *path)
     put(31, 2, "POCKET'S ANSWER:", attr(C_GREY, C_DBLUE));
     put(31, 19, num, attr(C_YELLOW, C_DBLUE));
     put(31, 21, ANSWER[last_answer & 7], attr(C_YELLOW, C_DBLUE));
-    if (e == 3 && last_answer) { char w[40]; watch_text(w); put(32, 2, w, attr(C_GREY, C_DBLUE)); }
+    if ((e == 3 || e == 8) && last_answer) {
+        char w[40]; watch_text(w); put(32, 2, w, attr(C_GREY, C_DBLUE));
+        if (open_alt_tried) put(33, 2, "BOTH BYTE ORDERS TRIED", attr(C_GREY, C_DBLUE));
+        if (open_cap) {
+            char g[40], h[24]; got_lines(g, h);
+            put(29, 2, "IT GOT:", attr(C_GREY, C_DBLUE)); put(29, 10, h, attr(C_GREY, C_DBLUE));
+            put(30, 1, g, attr(C_MINT, C_DBLUE));
+        }
+    }
     put(33, 36, "A>", attr(C_YELLOW, C_DBLUE));
     for (;;) { uint32_t p = pressed(); if (p & (B_A | B_B)) break; }
 }
@@ -1583,17 +1631,12 @@ static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *
 static void swap(side **a, side **b) { side *t = *a; *a = *b; *b = t; }
 
 /* "BOX NOT OPENED: 4, IT READ 66 WORDS, LAST 1104" (the Pocket's answer and reads) */
+static void show_load_error(int e, const char *path);
 static const char *box_fail_text(void)
 {
-    static char b[48];
-    const char *head = "BOX NOT OPENED: ";
-    int j = 0;
-    for (const char *q = head; *q; q++) b[j++] = *q;
-    b[j++] = (char)('0' + (open_result & 7)); b[j++] = ' ';
-    char w[40]; watch_text(w);
-    for (const char *q = w + 3; *q && j < 40; q++) b[j++] = *q;   /* drop "IT " */
-    b[j] = 0;
-    return b;
+    last_answer = open_result;
+    show_load_error(8, BKPATH);
+    return "THE BOX FILE COULDN'T BE OPENED";
 }
 
 /* the Box side made the Box of a generation (1-3); a reason if it can't be */

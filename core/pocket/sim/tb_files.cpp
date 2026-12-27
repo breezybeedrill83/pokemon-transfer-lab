@@ -270,6 +270,14 @@ int main(int argc, char **argv)
     put_str(0x150300, "/Saves/gba/common/Not There.sav");
     r = cmd(0x0192, 21, 0x150300, 0, 0);
     CHECK(r == 3, "open of a missing file without create fails with 3 (got %d)", r);
+    {   // the words the Pocket read, as it got them (bits 31:24 first), at the path + 0x300
+        std::string got;
+        for (int w = 0; w < 16; w++) {
+            uint32_t a = 0x150600 + w * 4, v = work_byte(a) | work_byte(a + 1) << 8 | work_byte(a + 2) << 16 | (uint32_t)work_byte(a + 3) << 24;
+            for (int k = 3; k >= 0; k--) { char c = (char)(v >> (8 * k)); if (!c) { w = 16; break; } got += c; }
+        }
+        CHECK(got == "/Saves/gba/common/Not There.sav", "capture of what the Pocket read: '%s'", got.c_str());
+    }
     r = cmd(0x0180, 99, 0, 4, 0);
     CHECK(r == 2, "unknown slot refused (got %d)", r);
 
