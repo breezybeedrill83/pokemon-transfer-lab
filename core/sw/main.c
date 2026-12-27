@@ -117,12 +117,19 @@ static uint32_t pressed(void)        /* buttons newly down since the last call, 
 static void pause(int frames) { while (frames--) wait_frame(); }
 
 /* ---------------------------------------------------------------- file commands */
+static int open_result;                     /* the last open's answer */
+static uint32_t open_watch;
 static int file_cmd(uint32_t cmd, uint32_t slot, void *addr, uint32_t len, uint32_t off)
 {
     IO_FSLOT = slot; IO_FADDR = (uint32_t)addr; IO_FLEN = len; IO_FOFF = off;
     IO_FCMD = cmd;
     while (IO_FSTAT & 1) ;
-    return (int)((IO_FSTAT >> 8) & 0xFF);
+    int res = (int)((IO_FSTAT >> 8) & 0xFF);
+    if (cmd == CMD_OPEN_FILE) {
+        open_result = res;
+        open_watch = res ? IO_FSIZE : 0;        /* a failed open: the Pocket's reads of the request, count << 16 | last address */
+    }
+    return res;
 }
 
 /* "/Assets/gba/common/Pokemon Emerald.gba" -> "/Saves/gba/common/Pokemon Emerald.sav" */
@@ -1116,6 +1123,12 @@ static void show_error(const char *what)
     status(what);
     pause(90);
 }
+/* a reason that must be read: stays until A or B */
+static void show_error_wait(const char *what)
+{
+    status(what);
+    for (;;) { uint32_t p = pressed(); if (p & (B_A | B_B)) break; }
+}
 
 static int gbank_in_use;              /* this session's Box is the Gen 1-2 one */
 static void box_status(int mode)
@@ -1507,9 +1520,28 @@ static const char *load_error(int e)
 }
 
 /* why a save couldn't be opened: the path tried and the Pocket's answer */
+static void hex4(char *o, uint32_t v)
+{
+    for (int i = 0; i < 4; i++) { int d = (v >> (12 - 4 * i)) & 15; o[i] = (char)(d < 10 ? '0' + d : 'A' + d - 10); }
+    o[4] = 0;
+}
+/* what the Pocket read of an open request: "READ 66 WORDS, LAST 1104" */
+static void watch_text(char *o)
+{
+    char n[12], h[5];
+    unsigned c = open_watch >> 16; int k = 0;
+    char t[8]; int m = 0; do { t[m++] = (char)('0' + c % 10); c /= 10; } while (c);
+    while (m) n[k++] = t[--m]; n[k] = 0;
+    hex4(h, open_watch & 0xFFFF);
+    const char *parts[] = { "IT READ ", n, " WORDS, LAST ", h };
+    int j = 0;
+    for (int i = 0; i < 4; i++) for (const char *q = parts[i]; *q; q++) o[j++] = *q;
+    o[j] = 0;
+}
+
 static void show_load_error(int e, const char *path)
 {
-    static const char *const ANSWER[8] = { "OK", "CREATED", "BAD SLOT", "NOT FOUND", "REFUSED (FOLDER NOT ALLOWED)",
+    static const char *const ANSWER[8] = { "OK", "CREATED", "BAD SLOT", "NOT FOUND", "MALFORMED PATH",
                                            "FAILED", "?", "NO ANSWER" };
     for (int r = 22; r < 34; r++) fill(r, 0, COLS, attr(C_WHITE, C_DBLUE));
     fill(22, 0, COLS, attr(C_YELLOW, C_DBLUE));
@@ -1528,6 +1560,7 @@ static void show_load_error(int e, const char *path)
     put(31, 2, "POCKET'S ANSWER:", attr(C_GREY, C_DBLUE));
     put(31, 19, num, attr(C_YELLOW, C_DBLUE));
     put(31, 21, ANSWER[last_answer & 7], attr(C_YELLOW, C_DBLUE));
+    if (e == 3 && last_answer) { char w[40]; watch_text(w); put(32, 2, w, attr(C_GREY, C_DBLUE)); }
     put(33, 36, "A>", attr(C_YELLOW, C_DBLUE));
     for (;;) { uint32_t p = pressed(); if (p & (B_A | B_B)) break; }
 }
@@ -1549,19 +1582,33 @@ static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *
 
 static void swap(side **a, side **b) { side *t = *a; *a = *b; *b = t; }
 
+/* "BOX NOT OPENED: 4, IT READ 66 WORDS, LAST 1104" (the Pocket's answer and reads) */
+static const char *box_fail_text(void)
+{
+    static char b[48];
+    const char *head = "BOX NOT OPENED: ";
+    int j = 0;
+    for (const char *q = head; *q; q++) b[j++] = *q;
+    b[j++] = (char)('0' + (open_result & 7)); b[j++] = ' ';
+    char w[40]; watch_text(w);
+    for (const char *q = w + 3; *q && j < 40; q++) b[j++] = *q;   /* drop "IT " */
+    b[j] = 0;
+    return b;
+}
+
 /* the Box side made the Box of a generation (1-3); a reason if it can't be */
 static const char *box_for(side *b, int gen)
 {
     if (gen >= 4) return "THE GEN 4-5 BOX ISN'T BUILT YET";
     if (gen == 3) {
         gbank_in_use = 0;
-        if (bank_state != BANK_OK) return bank_state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : "THE BOX FILE COULDN'T BE OPENED";
+        if (bank_state != BANK_OK) return bank_state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
         use_bank(b);
         return 0;
     }
     status("OPENING THE BOX...");
     if (open_gbank(gen) != BANK_OK)
-        return gbank_state == BANK_DAMAGED ? "THAT BOX FILE IS DAMAGED: NOT USED" : "THE BOX FILE COULDN'T BE OPENED";
+        return gbank_state == BANK_DAMAGED ? "THAT BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
     memset(b, 0, sizeof *b);
     b->kind = K_GBANK; b->gen = gen; b->name = gen == 1 ? "GEN 1 BOX" : "GEN 2 BOX";
     gbank_in_use = 1;
@@ -1580,7 +1627,7 @@ int main(void)
         if (mode == M_BOX) {
             if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "A GAME FOR THE BOX", 0, 1)) continue;
             use_bank(r);
-            { const char *why = box_for(r, l->gen); if (why) { show_error(why); continue; } }
+            { const char *why = box_for(r, l->gen); if (why) { show_error_wait(why); continue; } }
             dbg("loaded\n");
             run_mons(mode, l, r);
             continue;
@@ -1593,7 +1640,7 @@ int main(void)
             int want = g->gen;
             if (mode == M_TRANSFER) want = g->gen == 4 ? 3 : g->gen == 2 ? 1 : g->gen == 1 ? 2 : 0;
             const char *why = want ? box_for(b, want) : "THAT TRANSFER HAS NO BOX";
-            if (why) { show_error(why); continue; }
+            if (why) { show_error_wait(why); continue; }
         } else gbank_in_use = 0;
         if (l->kind < K_BANK && r->kind < K_BANK && seq(PATH_A, PATH_B)) { show_error("PICK TWO DIFFERENT GAMES"); continue; }
         if (mode == M_TRADE && l->gen != r->gen) { show_error("TRADES NEED ONE GENERATION"); continue; }

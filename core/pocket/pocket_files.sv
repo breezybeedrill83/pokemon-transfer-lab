@@ -46,6 +46,7 @@ module pocket_files (
     input  logic        clk_74a,
     input  logic [31:0] bridge_addr,
     input  logic        bridge_wr,
+    input  logic        bridge_rd,
     input  logic [31:0] bridge_wr_data,
     output logic [31:0] stage_rd_data,       // for bridge reads of 0x0000_0000-0x0000_1FFF
 
@@ -118,7 +119,7 @@ module pocket_files (
     logic [31:0] rq_off, rq_len;
     logic        req_t, done_t;
     logic [2:0]  rs_err;
-    logic [31:0] rs_size;
+    logic [31:0] rs_size, rs_watch;
 
     // ================================================================ APF side (clk_74a)
     logic [2:0]  req_s;
@@ -131,9 +132,16 @@ module pocket_files (
     typedef enum logic [2:0] { T_IDLE, T_START, T_WAIT, T_SIZE } tst_t;
     tst_t        tst;
     logic [30:0] tcnt;
+    logic [15:0] hrd_cnt, hrd_last;          // the Pocket's reads of the staging RAM during a request
+    logic        hrd_rd1;
 
     always_ff @(posedge clk_74a) begin
         req_s <= {req_s[1:0], req_t};
+        hrd_rd1 <= bridge_rd && bsel;
+        if (bridge_rd && bsel && !hrd_rd1) begin
+            if (hrd_cnt != 16'hFFFF) hrd_cnt <= hrd_cnt + 1'b1;
+            hrd_last <= bridge_addr[15:0];
+        end
 
         // the file size table, read round and round (APF fills it)
         datatable_addr <= {5'd0, scan_i, 1'b1};          // place * 2 + 1: size
@@ -158,6 +166,7 @@ module pocket_files (
 
         case (tst)
         T_IDLE: if (req_s[2] != req_s[1]) begin
+            hrd_cnt <= 16'd0; hrd_last <= 16'hFFFF;
             target_dataslot_id         <= rq_id;
             target_dataslot_slotoffset <= rq_off;
             target_dataslot_bridgeaddr <= 32'h0;
@@ -183,6 +192,7 @@ module pocket_files (
         end else tcnt <= tcnt - 1'b1;
         T_SIZE: if (scan_passes == pass_mark) begin
             rs_size <= sizes[rq_id[3:0]];
+            rs_watch <= {hrd_cnt, hrd_last};
             done_t <= ~done_t;
             tst <= T_IDLE;
         end
@@ -191,6 +201,7 @@ module pocket_files (
     end
 
     initial begin
+        hrd_cnt = 16'd0; hrd_last = 16'hFFFF; hrd_rd1 = 1'b0; rs_watch = 32'd0;
         tst = T_IDLE; done_t = 1'b0; req_s = 3'b0; scan_i = 4'd0; scan_ph = 2'd0;
         scan_passes = 8'd0; a_sel = 2'd0; b_sel = 2'd0;
         target_dataslot_read = 1'b0; target_dataslot_write = 1'b0;
@@ -237,6 +248,7 @@ module pocket_files (
     logic [31:0] pos, total, off, n;             // bytes done, bytes asked, file offset, this chunk
     logic [11:0] wi, wcnt;                       // word in chunk, words in chunk (up to 2048)
     logic [31:0] flags, size_param;
+    logic [10:0] sbase;                          // staging word where WORK copies start
     est_t        after_copy;
 
     always_comb begin
@@ -268,7 +280,7 @@ module pocket_files (
             rq_id <= id;
             waddr <= file_addr[20:2];
             total <= file_len; off <= file_offset; pos <= 32'd0;
-            flags <= file_len; size_param <= file_offset;
+            flags <= file_len; size_param <= file_offset; sbase <= 11'd0;
             if (!id_ok) begin file_result <= 8'd2; file_done <= 1'b1; end
             else begin
                 own_work <= 1'b1;
@@ -276,7 +288,7 @@ module pocket_files (
                 16'h0190: begin rq_kind <= 2'd2; rq_off <= 0; rq_len <= 0; est <= E_ASK; end
                 16'h0192: begin                      // the path from WORK, then the two words
                     rq_kind <= 2'd3; rq_off <= 0; rq_len <= 0;
-                    wi <= 0; wcnt <= 12'd64; sb_addr <= 0; after_copy <= E_STRUCT; est <= E_W2S_RD;
+                    wi <= 0; wcnt <= 12'd64; sbase <= 11'd1024; after_copy <= E_STRUCT; est <= E_W2S_RD;
                 end
                 16'h0180: begin rq_kind <= 2'd0; est <= E_AFTER; end
                 16'h0184: begin rq_kind <= 2'd1; est <= E_AFTER; end
@@ -297,18 +309,17 @@ module pocket_files (
             end
         end
         E_STRUCT: begin                             // flags and size, as words
-            if (!sb_we && sb_addr == 11'd64 && wi == 12'd64) begin
-                sb_we <= 1'b1; sb_addr <= 11'd64; sb_wdata <= flags; wi <= wi + 1'b1;
+            if (wi == 12'd64) begin
+                sb_we <= 1'b1; sb_addr <= 11'd1088; sb_wdata <= flags; wi <= wi + 1'b1;
             end else if (wi == 12'd65) begin
-                sb_we <= 1'b1; sb_addr <= 11'd65; sb_wdata <= size_param; wi <= wi + 1'b1;
-            end else if (wi == 12'd66) est <= E_ASK;
-            else begin sb_addr <= 11'd64; wi <= 12'd64; end
+                sb_we <= 1'b1; sb_addr <= 11'd1089; sb_wdata <= size_param; wi <= wi + 1'b1;
+            end else est <= E_ASK;
         end
         E_ASK: begin req_t <= ~req_t; est <= E_WAIT; end
         E_WAIT: if (done_s[2] != done_s[1]) begin
             // open-file: 1 is "created", not a failure
             if (rs_err != 0 && !(cmd == 16'h0192 && rs_err == 3'd1)) begin
-                file_result <= {5'd0, rs_err}; file_size <= rs_size; est <= E_FINISH;
+                file_result <= {5'd0, rs_err}; file_size <= cmd == 16'h0192 ? rs_watch : rs_size; est <= E_FINISH;
             end else case (cmd)
                 16'h0190: begin wi <= 0; wcnt <= 12'd64; sb_addr <= 0; n <= 32'd256; after_copy <= E_FINISH; est <= E_S2W_ADDR;
                                 file_result <= 8'd0; file_size <= rs_size; end
@@ -342,12 +353,12 @@ module pocket_files (
                 m_req <= 1'b1; m_we <= 1'b0; m_be <= 4'b1111; m_addr <= waddr + 19'(wi);
             end else if (m_ack) begin
                 m_req <= 1'b0;
-                sb_we <= 1'b1; sb_addr <= wi[10:0]; sb_wdata <= swap(m_rdata);
+                sb_we <= 1'b1; sb_addr <= sbase + wi[10:0]; sb_wdata <= swap(m_rdata);
                 est <= E_W2S_WR;
             end
         end
         E_W2S_WR: begin
-            if (wi + 1'b1 == wcnt) begin wi <= wcnt; sb_addr <= wcnt[10:0]; est <= after_copy; end
+            if (wi + 1'b1 == wcnt) begin wi <= wcnt; est <= after_copy; end
             else begin wi <= wi + 1'b1; est <= E_W2S_RD; end
         end
         E_FINISH: begin own_work <= 1'b0; file_done <= 1'b1; est <= E_IDLE; end

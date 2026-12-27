@@ -67,6 +67,18 @@ struct Apf {
     uint32_t dt_pipe[3] = {0, 0, 0};
 } apf;
 
+/* one bridge read, as io_bridge_peripheral.v does it: the address, 4 cycles,
+   the data on bridge_rd_data is taken, then bridge_rd pulses. 1 when done. */
+static int rd_phase;
+static int bridge_read(uint32_t addr, uint32_t *w)
+{
+    if (rd_phase == 0) { t->bridge_addr = addr; t->bridge_rd = 0; rd_phase = 1; return 0; }
+    if (rd_phase < 5) { rd_phase++; return 0; }
+    if (rd_phase == 5) { *w = t->stage_rd_data; t->bridge_rd = 1; rd_phase = 6; return 0; }
+    t->bridge_rd = 0; rd_phase = 0; *w = *w; return 1;
+}
+static uint32_t rd_word;
+
 static void apf_posedge()
 {
     // the size table: two cycles to answer
@@ -75,6 +87,7 @@ static void apf_posedge()
     apf.dt_pipe[0] = (a & 1) && a / 2 < 16 ? sizes[a / 2] : 0;
     t->datatable_q = apf.dt_pipe[2];
     t->bridge_wr = 0;
+    if (apf.kind != 1 && apf.kind != 3) t->bridge_rd = 0;
     t->dataslot_update = 0;
 
     int trig[4] = {t->t_read, t->t_write, t->t_getfile, t->t_openfile};
@@ -107,12 +120,14 @@ static void apf_posedge()
         } else { t->t_err = 0; t->t_done = 1; apf.kind = -1; }
         break;
     }
-    case 1: {                                        // write: staging -> file
-        if (apf.step == 0) { apf.n = (t->t_len + 3) / 4; apf.buf.assign(apf.n * 4, 0); apf.step = 1; apf.i = 0; t->bridge_addr = 0; apf.wait = 2; }
+    case 1: {                                        // write: staging -> file, read as the bridge does
+        if (apf.step == 0) { apf.n = (t->t_len + 3) / 4; apf.buf.assign(apf.n * 4, 0); apf.step = 1; apf.i = 0; }
         else if (apf.i < apf.n) {
-            uint32_t w = t->stage_rd_data;           // for the address set two cycles ago
-            apf.buf[apf.i * 4] = w >> 24; apf.buf[apf.i * 4 + 1] = w >> 16; apf.buf[apf.i * 4 + 2] = w >> 8; apf.buf[apf.i * 4 + 3] = w;
-            apf.i++; t->bridge_addr = apf.i * 4; apf.wait = 1 + rand() % 3;
+            uint32_t &w = rd_word;
+            if (bridge_read(apf.i * 4, &w)) {
+                uint32_t k = apf.i; apf.buf[k * 4] = w >> 24; apf.buf[k * 4 + 1] = w >> 16; apf.buf[k * 4 + 2] = w >> 8; apf.buf[k * 4 + 3] = w;
+                apf.i++;
+            }
         } else {
             std::vector<uint8_t> &f = sd[slot_file[id]];
             if (f.size() < t->t_off + t->t_len) f.resize(t->t_off + t->t_len);
@@ -133,14 +148,19 @@ static void apf_posedge()
         } else { t->t_err = 0; t->t_done = 1; apf.kind = -1; }
         break;
     }
-    case 3: {                                        // openfile: read the struct, open
-        if (apf.step == 0) { apf.buf.assign(0x108, 0); apf.step = 1; apf.i = 0; t->bridge_addr = 0; apf.wait = 2; }
+    case 3: {                                        // openfile: read the struct as the bridge does
+        if (apf.step == 0) { apf.buf.assign(0x108, 0); apf.step = 1; apf.i = 0; }
         else if (apf.i < 0x108 / 4) {
-            uint32_t w = t->stage_rd_data;
-            apf.buf[apf.i * 4] = w >> 24; apf.buf[apf.i * 4 + 1] = w >> 16; apf.buf[apf.i * 4 + 2] = w >> 8; apf.buf[apf.i * 4 + 3] = w;
-            if (apf.i == 0x100 / 4) apf.buf[0x100] = 0, *(uint32_t *)&apf.buf[0x100] = w;          // flags as a word
-            if (apf.i == 0x104 / 4) *(uint32_t *)&apf.buf[0x104] = w;                               // size as a word
-            apf.i++; t->bridge_addr = apf.i * 4; apf.wait = 1;
+            uint32_t &w = rd_word;
+            if (bridge_read(0x1000 + apf.i * 4, &w)) {        // the struct pointer is 0x1000
+                {
+                    uint32_t k = apf.i;
+                    apf.buf[k * 4] = w >> 24; apf.buf[k * 4 + 1] = w >> 16; apf.buf[k * 4 + 2] = w >> 8; apf.buf[k * 4 + 3] = w;
+                    if (k == 0x100 / 4) *(uint32_t *)&apf.buf[0x100] = w;      // flags as a word
+                    if (k == 0x104 / 4) *(uint32_t *)&apf.buf[0x104] = w;      // size as a word
+                }
+                apf.i++;
+            }
         } else {
             std::string p((char *)apf.buf.data());
             uint32_t flags = *(uint32_t *)&apf.buf[0x100], size = *(uint32_t *)&apf.buf[0x104];

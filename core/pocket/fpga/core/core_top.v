@@ -356,7 +356,7 @@ wire    [31:0]  target_dataslot_slotoffset;
 wire    [31:0]  target_dataslot_bridgeaddr;
 wire    [31:0]  target_dataslot_length;
 // the open-file struct and the get-filename answer both sit in the staging RAM
-wire    [31:0]  target_buffer_param_struct = 32'h0;
+wire    [31:0]  target_buffer_param_struct = 32'h1000;   // open-file struct: staging 0x1000
 wire    [31:0]  target_buffer_resp_struct  = 32'h0;
 
 wire    [9:0]   datatable_addr;
@@ -540,7 +540,7 @@ pocket_files files (
     .file_size(file_size), .slots_loaded(slots_loaded), .own_work(own_work),
     .m_req(m_req), .m_we(m_we), .m_be(m_be), .m_addr(m_addr), .m_wdata(m_wdata),
     .m_rdata(ps_rdata), .m_ack(ps_ack & own_work),
-    .clk_74a(clk_74a), .bridge_addr(bridge_addr), .bridge_wr(bridge_wr), .bridge_wr_data(bridge_wr_data),
+    .clk_74a(clk_74a), .bridge_addr(bridge_addr), .bridge_wr(bridge_wr), .bridge_rd(bridge_rd), .bridge_wr_data(bridge_wr_data),
     .stage_rd_data(stage_rd_data),
     .target_dataslot_read(target_dataslot_read), .target_dataslot_write(target_dataslot_write),
     .target_dataslot_getfile(target_dataslot_getfile), .target_dataslot_openfile(target_dataslot_openfile),

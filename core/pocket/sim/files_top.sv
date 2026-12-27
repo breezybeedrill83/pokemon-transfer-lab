@@ -9,7 +9,7 @@ module files_top (
     output logic [31:0] file_size, slots_loaded,
 
     input  logic [31:0] bridge_addr,
-    input  logic        bridge_wr,
+    input  logic        bridge_wr, bridge_rd,
     input  logic [31:0] bridge_wr_data,
     output logic [31:0] stage_rd_data,
     output logic        t_read, t_write, t_getfile, t_openfile,
@@ -38,7 +38,7 @@ module files_top (
         .clk, .resetn, .file_start, .file_cmd, .file_slot, .file_addr, .file_len, .file_offset,
         .file_done, .file_result, .file_size, .slots_loaded, .own_work(own),
         .m_req, .m_we, .m_be, .m_addr, .m_wdata, .m_rdata, .m_ack,
-        .clk_74a, .bridge_addr, .bridge_wr, .bridge_wr_data, .stage_rd_data,
+        .clk_74a, .bridge_addr, .bridge_wr, .bridge_rd, .bridge_wr_data, .stage_rd_data,
         .target_dataslot_read(t_read), .target_dataslot_write(t_write),
         .target_dataslot_getfile(t_getfile), .target_dataslot_openfile(t_openfile),
         .target_dataslot_id(t_id), .target_dataslot_slotoffset(t_off),
