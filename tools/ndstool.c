@@ -9,11 +9,14 @@
  *   ndstool dump SAVE BOX SLOT        decrypted 136 bytes in hex
  *   ndstool xfer A BOX SLOT B BOX SLOT   Gen 4 -> Gen 5 one Pokemon (date 2026-12-27)
  *   ndstool xferbox A BOX B BOX       Gen 4 -> Gen 5 whole box
+ *   ndstool conv34 G3SAVE BOX SLOT    Gen 3 -> Gen 4 one Pokemon, decrypted hex (or refusal)
+ *   ndstool xfer34box G3SAVE BOX G4SAVE BOX   Gen 3 -> Gen 4 whole box, writes both
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../lib/nds.h"
+#include "../lib/xfer.h"
 
 static const char *GAME[] = { "?", "Diamond/Pearl", "Platinum", "HeartGold/SoulSilver", "Black/White", "Black 2/White 2" };
 
@@ -51,6 +54,28 @@ int main(int argc, char **argv)
     uint32_t na, nb;
     if (argc < 3) { fprintf(stderr, "usage: see source\n"); return 2; }
     ra = load(argv[2], &na);
+    if (!strcmp(argv[1], "conv34") && argc >= 5) {
+        g3_save g; uint8_t e[NDS_PK_SIZE], p[NDS_PK_SIZE]; int i, r;
+        if (g3_open(&g, ra, na)) { fprintf(stderr, "not a Gen 3 save\n"); return 1; }
+        r = nds_pk3_to_pk4(g3_box_slot(&g, atoi(argv[3]) - 1, atoi(argv[4]) - 1), e, 2026, 12, 27);
+        if (r) { printf("refused %d\n", r); return 0; }
+        nds_decrypt(e, p);
+        for (i = 0; i < NDS_PK_SIZE; i++) printf("%02X", p[i]);
+        printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[1], "xfer34box") && argc >= 6) {
+        g3_save g; uint32_t left; uint8_t why[30]; int moved, i;
+        if (g3_open(&g, ra, na)) { fprintf(stderr, "not a Gen 3 save\n"); return 1; }
+        rb = load(argv[4], &nb); open_or_die(&b, rb, nb, argv[4]);
+        moved = nds_transfer34_box(&g, atoi(argv[3]) - 1, &b, atoi(argv[5]) - 1, 2026, 12, 27, &left, why);
+        printf("moved %d left %08X why", moved, left);
+        for (i = 0; i < 30; i++) printf(" %d", why[i]);
+        printf("\n");
+        g3_commit(&g); store(argv[2], ra, na);
+        nds_commit(&b); store(argv[4], rb, nb);
+        return 0;
+    }
     open_or_die(&a, ra, na, argv[2]);
 
     if (!strcmp(argv[1], "info")) {

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Gen 4/5 tests for lib/nds.c and lib/xfer45.c.
 
+Also Gen 3 -> 4 (lib/xfer34.c) with Gen 3 saves in test/g3, test/real, test/saves.
+
 Needs DS saves (copies) in test/ds: diamond, pearl, platinum, heartgold,
 soulsilver, black, white, black2, white2 (.sav). Builds ndstool.
 
@@ -31,7 +33,10 @@ def slots(path):
     return Counter(":".join(l.split(":")[2:4]) for l in run("slots", path).splitlines())
 
 subprocess.run(["gcc", "-std=c99", "-O2", "-Wall", "-o", TOOL, os.path.join(ROOT, "tools/ndstool.c"),
-                os.path.join(ROOT, "lib/nds.c"), os.path.join(ROOT, "lib/xfer45.c")], check=True)
+                os.path.join(ROOT, "lib/nds.c"), os.path.join(ROOT, "lib/xfer45.c"),
+                os.path.join(ROOT, "lib/xfer34.c"), os.path.join(ROOT, "lib/g3.c")], check=True)
+G3SAVES = sorted(sum([[os.path.join(ROOT, "test", d, f) for f in os.listdir(os.path.join(ROOT, "test", d)) if f.endswith(".sav")]
+                      for d in ("g3", "real", "saves") if os.path.isdir(os.path.join(ROOT, "test", d))], []))
 games = [g for g in GEN4 + GEN5 if os.path.exists(os.path.join(DS, g + ".sav"))]
 if not games:
     print("no saves in test/ds; nothing to test")
@@ -60,9 +65,20 @@ if {"heartgold", "black"} <= set(games):
     subprocess.run([TOOL, "xfer", P("heartgold"), "1", "25", P("black"), "23", "6"], check=True)
     check("HGSS -> BW single transfer", True)
 
+if G3SAVES and {"diamond", "heartgold"} <= set(games):
+    g3copy = os.path.join(tmp, "g3.sav")
+    shutil.copy(G3SAVES[0], g3copy)
+    g3before = subprocess.run([TOOL, "conv34", g3copy, "1", "1"], capture_output=True, text=True).stdout
+    out = run("xfer34box", g3copy, "1", P("diamond"), "17")
+    check("Gen 3 -> DP box transfer (Pal Park) moved some", not out.startswith("moved 0"))
+    after_g3 = run("conv34", g3copy, "1", "1")
+    check("moved Pokemon are gone from the Gen 3 save", g3before.startswith("refused") or after_g3.startswith("refused 1"))
+
 # 3. nothing lost or duplicated
 after = {g: slots(P(g)) for g in games}
-check("same Pokemon overall (species:PID)", sum(before.values(), Counter()) == sum(after.values(), Counter()))
+gained = sum(after.values(), Counter()) - sum(before.values(), Counter())
+lost = sum(before.values(), Counter()) - sum(after.values(), Counter())
+check("no DS Pokemon lost or duplicated (only Pal Park arrivals added)", not lost and all(v == 1 for v in gained.values()))
 for g in games:
     check(f"{g}: still opens, no bad Pokemon, checksums sealed", "bad 0" in run("info", P(g)) and "reseal same" in run("info", P(g)))
 
@@ -96,6 +112,22 @@ if PKC and os.path.exists(PKC):
             n += 1
             same += m == h
     check(f"PKHeX: Gen 4 -> 5 conversion identical ({same}/{n})", n > 0 and same == n)
+    n = same = 0
+    for sv in G3SAVES:
+        conv = subprocess.run([PKC, "conv34all", sv], capture_output=True, text=True).stdout
+        for line in conv.splitlines():
+            b, s, h = line.split(":")
+            m = run("conv34", sv, b, s).strip()
+            if m.startswith("refused"):
+                continue
+            n += 1
+            same += m == h
+    if G3SAVES:
+        check(f"PKHeX: Gen 3 -> 4 conversion identical ({same}/{n})", n > 0 and same == n)
+    if G3SAVES and "diamond" in games:
+        legal = subprocess.run([PKC, "legal", P("diamond"), "17", "18"], capture_output=True, text=True).stdout
+        orig = subprocess.run([PKC, "legal", os.path.join(DS, "diamond.sav"), "17", "18"], capture_output=True, text=True).stdout
+        check("PKHeX: no new illegal Pokemon after Pal Park", legal.count("ILLEGAL") <= orig.count("ILLEGAL"))
 else:
     print("(set PKHEX_CHECK to the PKHeX checker to compare with PKHeX)")
 

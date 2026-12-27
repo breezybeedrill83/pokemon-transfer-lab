@@ -25,6 +25,27 @@ if (cmd == "verify") {
         pk5.RefreshChecksum();
         Console.WriteLine($"{b+1}:{s+1}:{Hex(pk5.Data[..136])}");
     }
+} else if (cmd == "conv34all") {
+    var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
+    for (int b = 0; b < sav.BoxCount; b++) for (int s = 0; s < 30; s++) {
+        var pk = (PK3)sav.GetBoxSlotAtIndex(b, s);
+        if (pk.Species == 0) continue;
+        var pk4 = pk.ConvertToPK4();
+        pk4.MetDate = new DateOnly(2026, 12, 27);
+        pk4.RefreshChecksum();
+        Console.WriteLine($"{b+1}:{s+1}:{Hex(pk4.Data[..136])}");
+    }
+} else if (cmd == "legal") {
+    // legal SAVE BOX...: legality of each Pokemon in those boxes
+    var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
+    foreach (var bs in args.Skip(2)) { int b = int.Parse(bs) - 1;
+        for (int s = 0; s < 30; s++) {
+            var pk = sav.GetBoxSlotAtIndex(b, s);
+            if (pk.Species == 0) continue;
+            var la = new LegalityAnalysis(pk);
+            Console.WriteLine($"{b+1}:{s+1} {pk.Species} {(la.Valid ? "legal" : "ILLEGAL")}" + (la.Valid ? "" : " | " + la.Report().Replace("\n", " / ")));
+        }
+    }
 } else if (cmd == "conv45") {
     // conv45 SAVE BOX SLOT: print PKHeX's PK5 (decrypted) for that Gen 4 slot
     var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));

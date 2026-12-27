@@ -12,7 +12,7 @@ jobs:
       - name: Command-line tool
         run: gcc -std=c99 -O2 -Wall -o g3tool tools/g3tool.c lib/g3.c lib/box3.c
       - name: DS tool
-        run: gcc -std=c99 -O2 -Wall -o ndstool tools/ndstool.c lib/nds.c lib/xfer45.c
+        run: gcc -std=c99 -O2 -Wall -o ndstool tools/ndstool.c lib/nds.c lib/xfer45.c lib/xfer34.c lib/g3.c
       - name: Firmware
         run: sh core/sw/build.sh
       - name: Simulation build

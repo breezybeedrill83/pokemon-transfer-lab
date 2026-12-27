@@ -102,4 +102,8 @@ int nds_transfer45(nds_save *src, int sbox, int sslot, nds_save *dst, int dbox, 
 int nds_transfer45_box(nds_save *src, int sbox, nds_save *dst, int dbox,
                        int year, int month, int day, uint32_t *left, uint8_t why[30]);
 
+/* ---- Gen 3 -> Gen 4, Pal Park (xfer34.c); pk3 is the 80-byte boxed form ---- */
+int nds_pk3_check(const uint8_t *pk3);
+int nds_pk3_to_pk4(const uint8_t *pk3, uint8_t *pk4, int year, int month, int day);
+
 #endif

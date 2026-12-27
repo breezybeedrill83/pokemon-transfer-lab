@@ -80,6 +80,9 @@ a plate) stay behind and are reported. `tools/ndstool.c` is the command-line
 tool; `test/run_nds_tests.py` tests it against saves in `test/ds/` and, with
 the checker in `test/pkhex/`, against PKHeX.
 
-`lib/nds_tables.h` is game data (experience curves, growth rates, the Gen 4
+`lib/xfer34.c` does Gen 3 -> 4 the way Pal Park does (same refusals: HMs,
+Eggs, items that can't come forward).
+
+`lib/nds_tables.h` and `lib/g34_tables.h` are game data (experience curves, growth rates, the Gen 4
 character set, Gen 5 PP and held items) generated from PKHeX's source by
-`tools/gen_nds_tables.py`.
+`tools/gen_nds_tables.py` and `tools/gen_g34_tables.py`.
