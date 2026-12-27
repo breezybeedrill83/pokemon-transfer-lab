@@ -1,0 +1,246 @@
+gen,species,level,egg,shiny,moves,events,note
+1,Mew,5,,,,Pokémon Power 1998 / Poké Tour / Pokémon Stadium Tour / Nintendo Power 2000 / U.S. Toys R Us or N64 Ultimate Gamers Tour,
+1,Mew,0,,,,U.S. Toys R Us,
+1,Eevee,5,,,,Nintendo Power 1999,
+2,Celebi,5,,,"Leech Seed, Confusion, Recover, Heal Bell",CTOUR Celebi / FRANCO Celebi / Pokémon Center New York C / Johto Legends / Pokémon Center New York D / Johto Legends,
+2,Oddish,5,Egg,,"Absorb, Leech Seed",Pokémon Center New York A / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Marill,5,Egg,,"Tackle, Defense Curl, Hydro Pump",Pokémon Center New York A / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Delibird,5,Egg,,"Present, Spikes",Pokémon Center New York A / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Bellsprout,5,Egg,,"Vine Whip, Sweet Kiss",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Wooper,5,Egg,,"Water Gun, Tail Whip, Belly Drum",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Drowzee,5,Egg,,"Pound, Hypnosis, Amnesia",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Ledyba,5,Egg,,"Tackle, Barrier",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Poliwag,5,Egg,,"Bubble, Growth",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Nidoran♀,5,Egg,,"Growl, Tackle, Lovely Kiss",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Poliwag,5,Egg,,"Bubble, Lovely Kiss",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Sneasel,5,Egg,,"Scratch, Leer, Moonlight",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Nidoran♂,5,Egg,,"Leer, Tackle, Lovely Kiss",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Eevee,5,Egg,,"Tackle, Tail Whip, Growth",Pokémon Center New York B / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Goldeen,5,Egg,,"Peck, Tail Whip, Swords Dance",Pokémon Center New York C / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Dunsparce,5,Egg,,"Rage, Defense Curl, Horn Drill",Pokémon Center New York C / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Doduo,5,Egg,,"Peck, Growl, Low Kick",Pokémon Center New York C / Eggs/Not Hatched,Pokémon Center New York store (US)
+2,Phanpy,5,,,"Tackle, Growl, Absorb",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Bulbasaur,5,,,"Tackle, Growl, Ancient Power",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Cyndaquil,5,,,"Tackle, Leer, Double-Edge",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Seel,5,,,"Headbutt, Growl, Flail",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Zubat,5,,,"Leech Life, Flail",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Chikorita,5,,,"Tackle, Growl, Petal Dance",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Onix,5,,,"Tackle, Screech, Sharpen",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Charmander,5,,Shiny,"Scratch, Growl, Crunch",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Lapras,5,,Shiny,"Water Gun, Growl, Sing, Future Sight",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Delibird,5,,Shiny,"Present, Spikes",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Paras,5,,Shiny,"Scratch, Synthesis",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Snorlax,5,,,"Tackle, Splash",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Sunkern,5,,,"Absorb, Growth, Splash",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Totodile,5,,,"Scratch, Leer, Submission",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Nidoran♀,5,,,"Growl, Tackle, Sweet Kiss",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Squirtle,5,,,"Tackle, Tail Whip, Zap Cannon",Pokémon Center New York Y / Eggs/Hatched,Pokémon Center New York store (US)
+2,Lugia,49,,Shiny,"Aeroblast, Curse, Earthquake, Recover",Pokémon Center New York B / Johto Legends,Pokémon Center New York store (US)
+2,Celebi,5,,Shiny,"Leech Seed, Confusion, Recover, Heal Bell",Pokémon Center New York B / Johto Legends,Pokémon Center New York store (US)
+2,Entei,40,,Shiny,"Leer, Ember, Roar, Fire Spin",Pokémon Center New York B / Johto Legends,Pokémon Center New York store (US)
+2,Raikou,47,,Shiny,"Spark, Roar, Leer, Quick Attack",Pokémon Center New York B / Johto Legends,Pokémon Center New York store (US)
+2,Raikou,40,,Shiny,"Leer, Thunder Shock, Roar, Quick Attack",Pokémon Center New York B / Johto Legends,Pokémon Center New York store (US)
+2,Suicune,47,,Shiny,"Aurora Beam, Surf, Rain Dance, Waterfall",Pokémon Center New York B / Johto Legends,Pokémon Center New York store (US)
+2,Suicune,40,,Shiny,"Leer, Bubble Beam, Rain Dance, Gust",Pokémon Center New York B / Johto Legends,Pokémon Center New York store (US)
+2,Celebi,16,,,"Confusion, Leech Seed, Recover, Heal Bell",Pokémon Center New York B / Johto Legends,Pokémon Center New York store (US)
+2,Celebi,22,,,"Leech Seed, Ancient Power, Recover, Heal Bell",Pokémon Center New York B / Johto Legends,Pokémon Center New York store (US)
+2,Entei,46,,Shiny,"Strength, Ember, Roar, Fire Spin",Pokémon Center New York C / Johto Legends,Pokémon Center New York store (US)
+2,Typhlosion,46,,Shiny,"Earthquake, Thunder Punch, Cut, Rest",Pokémon Center New York B / Johto Starters,Pokémon Center New York store (US)
+2,Feraligatr,46,,Shiny,"Surf, Bite, Scary Face, Whirlpool",Pokémon Center New York B / Johto Starters,Pokémon Center New York store (US)
+2,Typhlosion,40,,Shiny,"Smokescreen, Ember, Quick Attack, Flame Wheel",Pokémon Center New York B / Johto Starters / Pokémon Center New York D / Johto Starters,Pokémon Center New York store (US)
+2,Meganium,40,,Shiny,"Reflect, Poison Powder, Synthesis, Body Slam",Pokémon Center New York B / Johto Starters,Pokémon Center New York store (US)
+2,Meganium,41,,Shiny,"Reflect, Cut, Synthesis, Body Slam",Pokémon Center New York B / Johto Starters,Pokémon Center New York store (US)
+2,Mew,5,,Shiny,Pound,Pokémon Center New York B / Kanto Legends,Pokémon Center New York store (US)
+2,Articuno,50,,Shiny,"Mist, Agility, Mind Reader, Ice Beam",Pokémon Center New York B / Kanto Legends,Pokémon Center New York store (US)
+2,Moltres,50,,Shiny,"Fire Spin, Agility, Endure, Flamethrower",Pokémon Center New York B / Kanto Legends,Pokémon Center New York store (US)
+2,Mewtwo,70,,Shiny,"Psych Up, Future Sight, Mist, Psychic",Pokémon Center New York B / Kanto Legends,Pokémon Center New York store (US)
+2,Zapdos,50,,Shiny,"Thunder Wave, Agility, Detect, Drill Peck",Pokémon Center New York B / Kanto Legends,Pokémon Center New York store (US)
+2,Mew,6,,Shiny,Pound,Pokémon Center New York C / Kanto Legends,Pokémon Center New York store (US)
+3,Ho-Oh,70,,,"Recover, Fire Blast, Sunny Day, Swift",RSEFL - MATTLE Ho-Oh / 10th Anniversary Celebration/Top 10 Distribution,
+3,Jirachi,5,,,"Wish, Confusion, Rest",WSHMKR Jirachi,bonus disc / promotion
+3,Jirachi,5,,,"Psychic, Wish, Water Pulse, Shadow Ball",WSHMKR Jirachi,bonus disc / promotion
+3,Jirachi,5,,,"Wish, Doom Desire, Psychic, Double-Edge",WSHMKR Jirachi,bonus disc / promotion
+3,Deoxys,70,,,"Cosmic Power, Recover, Psycho Boost, Hyper Beam",DOEL / 10th Anniversary Celebration/Space Center Deoxys,
+3,Mew,10,,,"Pound, Transform",Aura Mew / Toys R Us/MYSTRY Mew,
+3,Jirachi,0,,Shiny,"Wish, Confusion, Rest",CHANNEL Jirachi,bonus disc / promotion
+3,Ekans,14,,,"Wrap, Leer, Poison Sting, Bite",Toys R Us/Battle Trade Day,US event
+3,Gengar,23,,,"Spite, Curse, Night Shade, Confuse Ray",Toys R Us/Battle Trade Day,US event
+3,Golduck,27,,,"Psych Up, Disable, Confusion, Screech",Toys R Us/Battle Trade Day,US event
+3,Growlithe,32,,,"Leer, Odor Sleuth, Take Down, Flame Wheel",Toys R Us/Battle Trade Day,US event
+3,Machamp,38,,,"Seismic Toss, Foresight, Revenge, Vital Throw",Toys R Us/Battle Trade Day,US event
+3,Staryu,18,,,"Harden, Water Gun, Rapid Spin, Recover",Toys R Us/Battle Trade Day,US event
+3,Tauros,25,,,"Rage, Horn Attack, Scary Face, Pursuit",Toys R Us/Battle Trade Day,US event
+3,Vileplume,26,,,"Poison Powder, Stun Spore, Sleep Powder, Acid",Toys R Us/Battle Trade Day,US event
+3,Vulpix,18,,,"Tail Whip, Roar, Quick Attack, Will-O-Wisp",Toys R Us/Battle Trade Day,US event
+3,Salamence,50,,,"Protect, Dragon Breath, Thrash, Fly",Pokémon Center New York/Dragon Week,Pokémon Center New York store (US)
+3,Seadra,45,,,"Ice Beam, Twister, Hydro Pump, Dragon Rage",Pokémon Center New York/Dragon Week,Pokémon Center New York store (US)
+3,Altaria,45,,,"Take Down, Dragon Breath, Dragon Dance, Ice Beam",Pokémon Center New York/Dragon Week,Pokémon Center New York store (US)
+3,Altaria,45,,,"Dragon Breath, Take Down, Dragon Dance, Ice Beam",Pokémon Center New York/Dragon Week,Pokémon Center New York store (US)
+3,Seadra,45,,,"Dragon Rage, Hydro Pump, Twister, Leer",Pokémon Center New York/Dragon Week,Pokémon Center New York store (US)
+3,Flygon,45,,,"Sand Tomb, Crunch, Dragon Breath, Flamethrower",Pokémon Center New York/Dragon Week,Pokémon Center New York store (US)
+3,Altaria,45,,,"Aerial Ace, Dragon Breath, Dragon Dance, Flamethrower",Pokémon Center New York/Dragon Week,Pokémon Center New York store (US)
+3,Houndour,5,,,"Leer, Ember",Pokémon Center New York/Colosseum Tournament Promo,Pokémon Center New York store (US)
+3,Mareep,5,,,"Tackle, Growl",Pokémon Center New York/Colosseum Tournament Promo,Pokémon Center New York store (US)
+3,Machamp,30,,,"Karate Chop, Seismic Toss, Foresight, Revenge",Pokémon Center New York/Trade & Evolution Stone Week,Pokémon Center New York store (US)
+3,Shiftry,20,,,"Pound, Harden, Growth, Nature Power",Pokémon Center New York/Trade & Evolution Stone Week,Pokémon Center New York store (US)
+3,Ludicolo,20,,,"Astonish, Growl, Absorb, Nature Power",Pokémon Center New York/Trade & Evolution Stone Week,Pokémon Center New York store (US)
+3,Golem,30,,,"Rock Throw, Magnitude, Self-Destruct, Rollout",Pokémon Center New York/Trade & Evolution Stone Week,Pokémon Center New York store (US)
+3,Shiftry,20,,,"Giga Drain, Shadow Ball, Brick Break, Aerial Ace",Pokémon Center New York/Trade & Evolution Stone Week,Pokémon Center New York store (US)
+3,Golem,30,,,"Flamethrower, Sunny Day, Explosion, Fire Blast",Pokémon Center New York/Trade & Evolution Stone Week,Pokémon Center New York store (US)
+3,Tropius,30,,,"Razor Leaf, Stomp, Sweet Scent, Whirlwind",Pokémon Center New York/Unknown Summer 2004,Pokémon Center New York store (US)
+3,Gardevoir,35,,,"Teleport, Calm Mind, Psychic, Imprison",Pokémon Center New York/Unknown Summer 2004,Pokémon Center New York store (US)
+3,Salamence,50,,,"Protect, Dragon Breath, Return, Fly",Pokémon Center New York/Unknown Summer 2004,Pokémon Center New York store (US)
+3,Salamence,50,,,"Protect, Dragon Breath, Scary Face, Fly",Pokémon Center New York/Unknown Summer 2004,Pokémon Center New York store (US)
+3,Salamence,50,,,"Brick Break, Dragon Claw, Scary Face, Fly",Pokémon Center New York/Unknown Summer 2004,Pokémon Center New York store (US)
+3,Tropius,30,,,"Magical Leaf, Body Slam, Synthesis, Aerial Ace",Pokémon Center New York/Unknown Summer 2004,Pokémon Center New York store (US)
+3,Flygon,45,,,"Sand Tomb, Crunch, Dragon Breath, Screech",Pokémon Center New York/Pokemon Box Promo,Pokémon Center New York store (US)
+3,Absol,35,,,"Razor Wind, Bite, Swords Dance, Spite",Pokémon Center New York/Pokemon Box Promo,Pokémon Center New York store (US)
+3,Seviper,30,,,"Poison Tail, Screech, Glare, Crunch",Pokémon Center New York/Pokemon Box Promo,Pokémon Center New York store (US)
+3,Absol,35,,,"Razor Wind, Bite, Swords Dance, Wish",Pokémon Center New York/Pokemon Box Promo,Pokémon Center New York store (US)
+3,Sableye,18,,,"Foresight, Night Shade, Astonish, Fury Swipes",Pokémon Center New York/Ancients & Aliens Week,Pokémon Center New York store (US)
+3,Mawile,18,,,"Astonish, Fake Tears, Bite, Sweet Scent",Pokémon Center New York/Ancients & Aliens Week,Pokémon Center New York store (US)
+3,Cradily,40,,,"Acid, Ingrain, Confuse Ray, Amnesia",Pokémon Center New York/Ancients & Aliens Week,Pokémon Center New York store (US)
+3,Armaldo,40,,,"Water Gun, Metal Claw, Protect, Ancient Power",Pokémon Center New York/Ancients & Aliens Week,Pokémon Center New York store (US)
+3,Duskull,25,,,"Disable, Foresight, Astonish, Confuse Ray",Pokémon Center New York/Monster Week,Pokémon Center New York store (US)
+3,Cacturne,50,,,"Feint Attack, Spikes, Needle Arm, Cotton Spore",Pokémon Center New York/Monster Week,Pokémon Center New York store (US)
+3,Shuppet,25,,,"Screech, Night Shade, Curse, Spite",Pokémon Center New York/Monster Week,Pokémon Center New York store (US)
+3,Shedinja,50,,,"Spite, Confuse Ray, Shadow Ball, Grudge",Pokémon Center New York/Monster Week,Pokémon Center New York store (US)
+3,Seviper,18,,,"Crunch, Poison Tail, Screech, Glare",Pokémon Center New York/Slither & Swim Week,Pokémon Center New York store (US)
+3,Seviper,18,,,"Wrap, Lick, Bite, Poison Tail",Pokémon Center New York/Slither & Swim Week,Pokémon Center New York store (US)
+3,Milotic,35,,,"Water Pulse, Twister, Recover, Rain Dance",Pokémon Center New York/Slither & Swim Week,Pokémon Center New York store (US)
+3,Kingdra,35,,,"Smokescreen, Leer, Water Gun, Twister",Pokémon Center New York/Slither & Swim Week,Pokémon Center New York store (US)
+3,Zangoose,18,,,"Leer, Quick Attack, Swords Dance, Fury Cutter",Pokémon Center New York/Slither & Swim Week,Pokémon Center New York store (US)
+3,Zangoose,18,,,"Detect, Shadow Ball, Brick Break, Crush Claw",Pokémon Center New York/Slither & Swim Week,Pokémon Center New York store (US)
+3,Azurill,5,,,"Splash, Charm",Pokémon Center New York/Baby & Trade Week,Pokémon Center New York store (US)
+3,Wynaut,5,,,"Splash, Charm, Encore",Pokémon Center New York/Baby & Trade Week,Pokémon Center New York store (US)
+3,Gorebyss,20,,,"Whirlpool, Confusion, Agility",Pokémon Center New York/Baby & Trade Week,Pokémon Center New York store (US)
+3,Huntail,20,,,"Whirlpool, Bite, Screech",Pokémon Center New York/Baby & Trade Week,Pokémon Center New York store (US)
+3,Huntail,20,,,"Whirlpool, Bite, Screech, Water Pulse",Pokémon Center New York/Baby & Trade Week,Pokémon Center New York store (US)
+3,Wailord,100,,,"Water Pulse, Blizzard, Rest, Water Spout",Pokémon Center New York/Halloween Bash Monster Week,Pokémon Center New York store (US)
+3,Wailord,100,,,"Blizzard, Water Spout, Earthquake, Hydro Pump",Pokémon Center New York/Halloween Bash Monster Week,Pokémon Center New York store (US)
+3,Exploud,100,,,"Roar, Shadow Ball, Brick Break, Hyper Voice",Pokémon Center New York/Halloween Bash Monster Week,Pokémon Center New York store (US)
+3,Crawdaunt,100,,,"Toxic, Crabhammer, Hail, Guillotine",Pokémon Center New York/Halloween Bash Monster Week,Pokémon Center New York store (US)
+3,Aggron,100,,,"Iron Tail, Dragon Claw, Ice Beam, Double-Edge",Pokémon Center New York/Halloween Bash Monster Week,Pokémon Center New York store (US)
+3,Crawdaunt,50,,,"Dig, Bubble Beam, Crabhammer, Swords Dance",Pokémon Center New York/Halloween Bash Monster Week,Pokémon Center New York store (US)
+3,Aggron,50,,,"Taunt, Iron Tail, Protect, Metal Claw",Pokémon Center New York/Halloween Bash Monster Week,Pokémon Center New York store (US)
+3,Exploud,50,,,"Stomp, Hyper Voice, Shadow Ball, Roar",Pokémon Center New York/Halloween Bash Monster Week,Pokémon Center New York store (US)
+3,Pikachu,50,,,"Thunderbolt, Agility, Thunder, Light Screen",Pokémon Center New York/Evolution Stone Week,Pokémon Center New York store (US)
+3,Gloom,50,,,"Sleep Powder, Acid, Moonlight, Petal Dance",Pokémon Center New York/Evolution Stone Week,Pokémon Center New York store (US)
+3,Staryu,50,,,"Minimize, Light Screen, Cosmic Power, Hydro Pump",Pokémon Center New York/Evolution Stone Week,Pokémon Center New York store (US)
+3,Drowzee,0,Egg,,"Belly Drum, Wish",WISH Eggs,
+3,Exeggcute,0,Egg,,"Sweet Scent, Wish",WISH Eggs,
+3,Farfetch’d,0,Egg,,"Yawn, Wish",WISH Eggs,
+3,Kangaskhan,0,Egg,,"Yawn, Wish",WISH Eggs,
+3,Zigzagoon,5,,Shiny,"Tackle, Growl, Tail Whip",Berry Glitch Shiny Zigzagoon,
+3,Absol,70,,,"Double Team, Slash, Future Sight, Perish Song",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Articuno,70,,,"Agility, Mind Reader, Ice Beam, Reflect",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20 / 10th Anniversary Celebration/Top 10 Distribution,US event
+3,Blaziken,70,,,"Blaze Kick, Slash, Mirror Move, Sky Uppercut",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Bulbasaur,70,,,"Sweet Scent, Growth, Synthesis, Solar Beam",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Charizard,70,,,"Wing Attack, Slash, Dragon Rage, Fire Spin",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20 / 10th Anniversary Celebration/Top 10 Distribution,US event
+3,Dragonite,70,,,"Agility, Safeguard, Wing Attack, Outrage",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Entei,70,,,"Fire Spin, Stomp, Flamethrower, Swagger",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20 / 10th Anniversary Celebration/Top 10 Distribution,US event
+3,Espeon,70,,,"Psybeam, Psych Up, Psychic, Morning Sun",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Pikachu,70,,,"Thunderbolt, Fly, Thunder, Light Screen",10th Anniversary Celebration/Party of the Decade,US event
+3,Latias,70,,,"Mist Ball, Psychic, Recover, Charm",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20 / 10th Anniversary Celebration/Top 10 Distribution,US event
+3,Latios,70,,,"Luster Purge, Psychic, Recover, Dragon Dance",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20 / 10th Anniversary Celebration/Top 10 Distribution,US event
+3,Moltres,70,,,"Agility, Endure, Flamethrower, Safeguard",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Raikou,70,,,"Quick Attack, Spark, Reflect, Crunch",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20 / 10th Anniversary Celebration/Top 10 Distribution,US event
+3,Suicune,70,,,"Gust, Aurora Beam, Mist, Mirror Coat",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20 / 10th Anniversary Celebration/Top 10 Distribution,US event
+3,Typhlosion,70,,,"Quick Attack, Flame Wheel, Swift, Flamethrower",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Tyranitar,70,,,"Thrash, Scary Face, Crunch, Earthquake",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Zapdos,70,,,"Agility, Detect, Drill Peck, Charge",10th Anniversary Celebration/Party of the Decade / 10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Celebi,70,,,"Ancient Power, Future Sight, Baton Pass, Perish Song",10th Anniversary Celebration/Journey Across America/Celebi,US event
+3,Alakazam,70,,,"Future Sight, Calm Mind, Psychic, Trick",10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Blastoise,70,,,"Protect, Rain Dance, Skull Bash, Hydro Pump",10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Pikachu,70,,,"Thunderbolt, Agility, Thunder, Light Screen",10th Anniversary Celebration/Journey Across America/Top 20 / 10th Anniversary Celebration/Top 10 Distribution,US event
+3,Pikachu,70,,,"Thunderbolt, Iron Tail, Thunder, Strength",10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Umbreon,70,,,"Feint Attack, Mean Look, Screech, Moonlight",10th Anniversary Celebration/Journey Across America/Top 20,US event
+3,Lugia,70,,,"Recover, Hydro Pump, Rain Dance, Swift",10th Anniversary Celebration/Top 10 Distribution,US event
+3,Metang,30,,,"Take Down, Confusion, Metal Claw, Refresh",Pokémon Rocks America,US event
+3,Zigzagoon,0,Egg,,"Tackle, Growl, Tail Whip, Extreme Speed",Pokémon Box Ruby & Sapphire,Pokémon Box bonus Egg
+3,Swablu,0,Egg,,"Peck, Growl, False Swipe",Pokémon Box Ruby & Sapphire,Pokémon Box bonus Egg
+3,Skitty,0,Egg,,"Growl, Tackle, Tail Whip, Pay Day",Pokémon Box Ruby & Sapphire,Pokémon Box bonus Egg
+3,Pichu,0,Egg,,"Thunder Shock, Charm, Surf",Pokémon Box Ruby & Sapphire,Pokémon Box bonus Egg
+4,Pikachu,50,,,"Surf, Thunderbolt, Light Screen, Quick Attack",--- DP - TCGWC Pikachu  (P),Wonder Card
+4,Manaphy,50,,,"Heart Swap, Water Pulse, Whirlpool, Acid Armor",DP - TRU Manaphy / DP - NWS Manaphy / DP - JBHF Manaphy / DP - E4ALL Manaphy,Wonder Card
+4,Darkrai,50,,,"Roar of Time, Spacial Rend, Nightmare, Hypnosis",DP - Movie Darkrai (NA) / DP - Movie Darkrai,Wonder Card
+4,Deoxys,50,,,"Psycho Boost, Zap Cannon, Iron Defense, Extreme Speed",DP - GameStop Deoxys,Wonder Card
+4,Dragonite,50,,,"Draco Meteor, Thunderbolt, Outrage, Dragon Dance",DP - TRU Dragonite,Wonder Card
+4,Pikachu,20,,,"Present, Quick Attack, Thunder Shock, Tail Whip",DP - Nzone Pikachu,Wonder Card
+4,Shaymin,50,,,"Seed Flare, Aromatherapy, Substitute, Energy Ball",DP - Movie Shaymin (NA),Wonder Card
+4,Regigigas,100,,,"Iron Head, Rock Slide, Icy Wind, Crush Grip",DP - Movie Regigigas (NA),Wonder Card
+4,Arceus,100,,,"Judgment, Roar of Time, Spacial Rend, Shadow Force",DPPt - Movie Arceus (NA),Wonder Card
+4,Pichu,30,,,"Charge, Volt Tackle, Endeavor, Endure",DPPt - Pikachu-Colored Pichu / DPPt - Pikachu-Colored Pichu (NA),Wonder Card
+4,Darkrai,50,,,"Dark Void, Dark Pulse, Shadow Ball, Double Team",DPPtHGSS - Almia Darkrai,Wonder Card
+4,Riolu,30,,,"Aura Sphere, Shadow Claw, Bullet Punch, Drain Punch",DPPtHGSS - Kyle Riolu,Wonder Card
+4,Jirachi,5,,,"Wish, Confusion, Rest, Draco Meteor",DPPt - Gamestop Jirachi / DPPtHGSS - Night Sky Jirachi,Wonder Card
+4,Eevee,50,,,"Iron Tail, Trump Card, Flail, Quick Attack",HGSS - VGC 2010 Eevee,Wonder Card
+4,Mew,5,,,Pound,HGSS - Anniversary Mew,Wonder Card
+4,Raikou,30,,,"Zap Cannon, Aura Sphere, Extreme Speed, Weather Ball",DPPtHGSS - GameStop Raikou / DPPtHGSS - Winter Raikou,Wonder Card
+4,Entei,30,,,"Flare Blitz, Howl, Extreme Speed, Crush Claw",DPPtHGSS - GameStop Entei / DPPtHGSS - Winter Entei,Wonder Card
+4,Suicune,30,,,"Sheer Cold, Air Slash, Extreme Speed, Aqua Ring",DPPtHGSS - GameStop Suicune / DPPtHGSS - Winter Suicune,Wonder Card
+4,Celebi,50,,,"Leaf Storm, Recover, Nasty Plot, Healing Wish",DPPtHGSS - GameStop Celebi / DPPtHGSS - Winter Celebi (NA),Wonder Card
+4,Pikachu,50,,,"Volt Tackle, Iron Tail, Quick Attack, Thunderbolt",DPPtHGSS - Ash's Pikachu,Wonder Card
+4,Crobat,30,,,"Heat Wave, Air Slash, Super Fang, Sludge Bomb",DPPtHGSS - Worlds 2010 Crobat,Wonder Card
+4,Pikachu,10,,,"Volt Tackle, Surf, Tail Whip, Thunder Wave",DPPtHGSS - Poketopia Pikachu,Wonder Card
+4,Electivire,50,,,"Thunder Punch, Ice Punch, Cross Chop, Earthquake",DPPtHGSS - Poketopia Electivire,Wonder Card
+4,Magmortar,50,,,"Flamethrower, Psychic, Hyper Beam, Solar Beam",DPPtHGSS - Poketopia Magmortar,Wonder Card
+4,Lucario,30,,,"Force Palm, Bone Rush, Sunny Day, Blaze Kick",DP - Worlds 2008 Lucario,Wonder Card
+4,Milotic,50,,,"Rain Dance, Recover, Hydro Pump, Icy Wind",Pt - VGC 2009 Milotic,Wonder Card
+4,Weavile,30,,,"Fake Out, Ice Shard, Night Slash, Brick Break",DPPt - Worlds 2009 Weavile,Wonder Card
+4,Deoxys,50,,,"Psycho Boost, Meteor Mash, Superpower, Hyper Beam",DPPtHGSS - Oblivia Deoxys (Attack),Wonder Card
+4,Deoxys,50,,,"Psycho Boost, Detect, Counter, Mirror Coat",DPPtHGSS - Oblivia Deoxys (Defense),Wonder Card
+4,Deoxys,50,,,"Psycho Boost, Leer, Wrap, Night Shade",DPPtHGSS - Oblivia Deoxys (Normal),Wonder Card
+4,Deoxys,50,,,"Psycho Boost, Swift, Double Team, Extreme Speed",DPPtHGSS - Oblivia Deoxys (Speed),Wonder Card
+4,Heatran,50,,,"Eruption, Magma Storm, Earth Power, Ancient Power",DPPtHGSS - Oblivia Heatran,Wonder Card
+4,Shaymin,30,,,"Growth, Magical Leaf, Leech Seed, Synthesis",DPPtHGSS - Oblivia Shaymin,Wonder Card
+4,Aerodactyl,20,,,"Natural Gift, Earthquake, Stone Edge, Aerial Ace",DP - Hayley Aerodactyl (ENG),My Pokémon Ranch (Hayley)
+4,Buneary,10,,,"Charm, Foresight, Drain Punch, Quick Attack",DP - Hayley Buneary (ENG),My Pokémon Ranch (Hayley)
+4,Combee,5,,,"Sweet Scent, Gust",DP - Hayley Combee (ENG),My Pokémon Ranch (Hayley)
+4,Croagunk,22,,,"Astonish, Swagger, Mud Bomb, Sucker Punch",DP - Hayley Croagunk (ENG),My Pokémon Ranch (Hayley)
+4,Eevee,16,,,"Natural Gift, Helping Hand, Quick Attack, Shadow Ball",DP - Hayley Eevee (ENG),My Pokémon Ranch (Hayley)
+4,Finneon,15,,,"Attract, Water Pulse, Safeguard, Aqua Ring",DP - Hayley Finneon (ENG),My Pokémon Ranch (Hayley)
+4,Lickitung,34,,,"Solar Beam, Defense Curl, Swords Dance, Rollout",DP - Hayley Lickitung (ENG),My Pokémon Ranch (Hayley)
+4,Mew,50,,,"Synthesis, Return, Hypnosis, Teleport",DP - Hayley Mew (ENG),My Pokémon Ranch (Hayley)
+4,Miltank,16,,,"Milk Drink, Heal Bell, Gyro Ball, Hammer Arm",DP - Hayley Miltank (ENG),My Pokémon Ranch (Hayley)
+4,Pachirisu,9,,,"Grass Knot, Growl, Shock Wave, Quick Attack",DP - Hayley Pachirisu (ENG),My Pokémon Ranch (Hayley)
+4,Phione,1,,,"Grass Knot, Rain Dance, Rest, Surf",DP - Hayley Phione (ENG),My Pokémon Ranch (Hayley)
+4,Pikachu,18,,,"Grass Knot, Thunderbolt, Flash, Double Team",DP - Hayley Pikachu (ENG),My Pokémon Ranch (Hayley)
+4,Ponyta,13,,,"Take Down, Tackle, Tail Whip, Ember",DP - Hayley Ponyta (ENG),My Pokémon Ranch (Hayley)
+4,Shellos,20,,,"Natural Gift, Water Pulse, Mud Bomb, Double Team",DP - Hayley Shellos (ENG),My Pokémon Ranch (Hayley)
+4,Shroomish,22,,,"Seed Bomb, Spore, False Swipe, Stun Spore",DP - Hayley Shroomish (ENG),My Pokémon Ranch (Hayley)
+4,Snover,32,,,"Wood Hammer, Ice Shard, Ingrain, Blizzard",DP - Hayley Snover (ENG),My Pokémon Ranch (Hayley)
+4,Staravia,2,,,"Roost, Wing Attack, Endeavor, Whirlwind",DP - Hayley Staravia (ENG),My Pokémon Ranch (Hayley)
+4,Tangela,1,,,"Leaf Storm, Power Whip, Sleep Powder, Ancient Power",DP - Hayley Tangela (ENG),My Pokémon Ranch (Hayley)
+4,Vulpix,16,,,"Energy Ball, Confuse Ray, Flamethrower, Safeguard",DP - Hayley Vulpix (ENG),My Pokémon Ranch (Hayley)
+4,Wailmer,30,,,"Rest, Water Spout, Amnesia, Ice Beam",DP - Hayley Wailmer (ENG),My Pokémon Ranch (Hayley)
+4,Wynaut,1,,,"Charm, Splash, Encore",DP - Hayley Wynaut (ENG),My Pokémon Ranch (Hayley)
+4,Yanma,22,,,"Silver Wind, Hypnosis, Ancient Power, Dream Eater",DP - Hayley Yanma (ENG),My Pokémon Ranch (Hayley)
+5,Karrablast,50,,,,BW - SMR2011 Karrablast,Wonder Card
+5,Shelmet,50,,,,BW - SMR2011 Shelmet,Wonder Card
+5,Darkrai,50,,,,BW - 2011WIN Darkrai / BW - 2012MAY Darkrai,Wonder Card
+5,Axew,1,Egg,,,BW - (Trainer) Axew Egg,Wonder Card
+5,Pansage,1,Egg,,,BW - (Trainer) Pansage Egg,Wonder Card
+5,Pidove,1,Egg,,,BW - (Trainer) Pidove Egg,Wonder Card
+5,Zoroark,50,,,,BW - Event11 Zoroark / BW - SMR2011 Zoroark,Wonder Card
+5,Victini,50,,,,BW - Movie14 Victini,Wonder Card
+5,Zekrom,100,,,,B - SPR2012 Zekrom / B [LW] - SPR2012 Zekrom,Wonder Card
+5,Reshiram,100,,,,W - SPR2012 Reshiram / W [LW] - SPR2012 Reshiram,Wonder Card
+5,Scrafty,50,,,"Fire Spin, Rage, Haze, Agility",BW - WORLD11 Scrafty,Wonder Card
+5,Mewtwo,70,,,,BW - FEB2012 Mewtwo,Wonder Card
+5,Larvitar,5,,,,BW - VGC12 Larvitar,Wonder Card
+5,Keldeo,15,,,,BW - SMR2012 Keldeo,Wonder Card
+5,Pikachu,100,,,,BW - SMR2012 Pikachu / BW - Fes Pikachu,Wonder Card
+5,Genesect,15,,,,B2W2 - Plasma Genesect,Wonder Card
+5,Pikachu,50,,Shiny,,BW - WORLD12 Pikachu,Wonder Card
+5,Keldeo,50,,,,B2W2 - WIN2013 Keldeo,Wonder Card
+5,Meloetta,50,,,,BWB2W2 - SPR2013 Meloetta,Wonder Card
+5,Cloyster,30,,,,BWB2W2 - Abram Cloyster,Wonder Card
+5,Ludicolo,30,,,,BWB2W2 - Toler Ludicolo,Wonder Card
+5,Metagross,45,,,,BWB2W2 - Ray Metagross,Wonder Card
+5,Deoxys,100,,,,B2W2 - Plasma Deoxys,Wonder Card
+5,Mewtwo,100,,Shiny,,BWB2W2 - Ｐヒルズ Mewtwo,Wonder Card
+5,Dialga,100,,Shiny,,BWB2W2 - SUM2013 Shiny Dialga,Wonder Card
+5,Palkia,100,,Shiny,,BWB2W2 - SUM2013 Shiny Palkia,Wonder Card
+5,Giratina,100,,Shiny,,BWB2W2 - SUM2013 Shiny Giratina,Wonder Card
+5,Smeargle,50,,,,BWB2W2 - WORLD13 Smeargle,Wonder Card

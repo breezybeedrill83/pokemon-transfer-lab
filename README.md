@@ -1,0 +1,73 @@
+# Pokémon Transfer Lab: Gen 3 build
+
+The first part of the Pokémon Lab trading tool for the Analogue Pocket: a C library that reads Gen 3 saves (Ruby, Sapphire, Emerald, FireRed, LeafGreen), moves Pokémon between PC boxes of two saves, and writes valid saves back. It is written to run later on the core's soft CPU: no heap, no libc, no stdio (`lib/g3.c` compiles with `-ffreestanding -nostdlib`).
+
+## Files
+- `lib/g3.h`, `lib/g3.c` — the library.
+- `tools/g3tool.c` — command-line tool for testing on a computer.
+- `test/check_g3.py` — a second, separately written reader, used to check the library.
+- `test/run_tests.py` — the tests.
+- `test/boot/bootcheck.c` — boots a ROM in the mGBA emulator with a save to check the real game accepts it.
+
+## Build and try
+```
+gcc -std=c99 -O2 -o g3tool tools/g3tool.c lib/g3.c
+./g3tool list  SAVE [BOX]
+./g3tool move  SRC BOX SLOT  DST BOX SLOT
+./g3tool movebox SRC BOX DST BOX
+```
+Boxes and slots count from 1. `move` and `movebox` change the files in place after copying each one to `backup/` (the core will keep its backups in its own Saves folder). Use copies of your saves.
+
+## What it does
+- Picks the save slot the game would load (both slots checked, counter compared, wrap-round handled as in the game).
+- Detects the game (same test PKHeX uses).
+- Moves one Pokémon to an empty slot, or a whole box: fills the free slots of the chosen box, then the following boxes in order (wrapping round). Bad Eggs and glitch data never move; whatever can't move or doesn't fit stays and is reported.
+- Within Gen 3 the 80 stored bytes move unchanged: their encryption depends only on the Pokémon's own PID and OT ID.
+- Writes like the game: a full new copy in the other slot with the save counter + 1. The previous save stays in the old slot, so the game falls back to it if the new one were damaged.
+
+## Tests (all pass)
+Test saves: the six Emerald saves from github.com/huderlem/gomons (`gen3/assets_test`), copied into `test/saves/`.
+1. The library and the separate reader list identical box contents on all six saves (0 to 394 Pokémon each). In the PKHeX-made saves, boxes named "001-030", "151-180" etc. hold the matching Pokémon.
+2. Write-back with no change: new slot, counter + 1, every sector's data identical, old slot and Hall of Fame untouched.
+3. One Pokémon between two saves: identical 80 bytes at the destination, source empty, nothing else changed; moves onto a full slot or from an empty one refused.
+4. Whole box into an empty save: in order from slot 1.
+5. Box that overflows: chosen box first, then the following ones; no Pokémon lost or duplicated.
+6. Box within one save.
+7. Glitch Pokémon stay behind.
+8. A damaged newest slot: the library opens the older one.
+
+## Real game check (mGBA, test/boot/bootcheck.c)
+`bootcheck` boots a ROM in mGBA with no window, presses a scripted series of buttons, takes screenshots and dumps the game's memory. Built against mGBA from github.com/mgba-emu/mgba (see the comment at the top of the file). Done on 2026-12-17 with the user's Emerald (BPEE, CRC32 1F1C08FB) and FireRed 1.1 (BPRE, CRC32 84EE4776) ROMs:
+- **Emerald, fresh save + 9 Pokémon moved in; Emerald champion save after moving 9 out:** both load with no corruption message, and the PC in the game's memory is byte-for-byte the PC the library wrote.
+- **The user's FireRed save + 31 Pokémon moved in from Emerald test saves (box overflow included):** loads and continues into the game; after the "Previously on your quest" replay, the game's PC in memory equals the library's, all 14 boxes. (During the replay FireRed shows an empty PC; that is the replay, not the save.)
+- With the older save copy erased, FireRed still loads the new one, so the new copy is accepted on its own merits, not just as a fallback.
+
+## Not checked yet
+- Ruby/Sapphire saves (none found). The PC layout is the same in all five games.
+- A Pokémon moved this way and then used in-game (battling, trading on).
+- Party Pokémon, items, other generations, the cartridge slot.
+
+## Gen 3 Box (`lib/box3.h`, `lib/box3.c`)
+A bank in the style of Pokémon Box Ruby & Sapphire, in a file of the Lab's own: 50 boxes of 30 plus a gift box, 122,468 bytes (magic `PTLBOX3`, deposit count, rewards given, FNV-1a checksum).
+- Pokémon are kept as the games store them and leave byte for byte, so Eggs keep their PID. A Gen 3 Egg hatches shiny or not against the hatching player's ID (hatching keeps PID and IVs and takes the player's ID: pokeemerald `src/egg_hatch.c`, pokefirered `src/daycare.c`), so moving an Egg to another game gives it a new chance, as with Pokémon Box.
+- Rewards: Pokémon Box's four Eggs when the number of Pokémon ever deposited reaches 1 (Swablu, False Swipe), 100 (Zigzagoon, ExtremeSpeed), 500 (Skitty, Pay Day) and 1,499 (Pichu, Surf). Each is given once per bank. A reward waits in the gift box without a trainer; its first withdrawal gives it that game's trainer ID and makes its PID and IVs (PKHeX's BACD_U method). Its other fields match Pokémon Box's Eggs (OT ＡＺＵＳＡ, Poké Ball, met location 255), checked field by field against Project Pokémon's EventsGallery.
+- Tool: `g3tool boxnew BANK`, `boxlist BANK [BOX|G]`, `deposit SAVE BOX SLOT BANK BBOX BSLOT`, `depositbox SAVE BOX BANK BBOX`, `withdraw BANK BBOX|G BSLOT SAVE BOX SLOT`, `withdrawbox BANK BBOX|G SAVE BOX`. `G3_SEED` fixes the seed for tests.
+- Tests: `python3 test/run_box_tests.py` (7 groups, all pass). In mGBA, FireRed with all four reward Eggs and banked Pokémon, and Emerald with a banked box, load, and each game's in-memory PC equals the file.
+
+## The core (`core/`)
+- `rtl/lab_soc.sv`: PicoRV32 (rv32imc, `third_party/picorv32.v`, ISC licence), 128 KiB program RAM, a WORK memory port (2 MiB: saves and the bank; PSRAM on the Pocket), 40 × 36 text screen at 320 × 288 with a public-domain 8 × 8 font (`rtl/font8x8.hex`), buttons, frame counter, and a mailbox for the Pocket's file commands (0x0190 path of a slot, 0x0192 open, 0x0180 read, 0x0184 write).
+- `sw/`: the firmware (`main.c`, with `lib/g3.c` and `lib/box3.c`), built with clang for rv32imc: `sw/build.sh` (about 17 KB). Main menu TRADE / TRANSFER / PC / BOX (Trade and Box work); asks for Cartridge A (and B), finds each save from the ROM's path; two panels; A moves one, SELECT a whole box, L/R change box, START saves (backup first), B back.
+- `sim/`: Verilator test bench (`pip install verilator`; set VERILATOR_ROOT). It models the SD card as a folder and carries out the file commands. `sim/build.sh`, then `obj/Vlab_soc SDROOT SCRIPT OUTPREFIX`.
+- Data slots used: 1 the Lab file (.ptl), 2 the Box bank (the Lab's own save), 10/11 Cartridge A/B ROMs, 20/21 their saves, 30 backups (`/Saves/ptlab/common/backup/<platform>/<save>`).
+- Checked in simulation: a Box session on a copy of the LeafGreen save (deposit a box, the Swablu Egg appears, withdraw it, save: backup = original, both readers agree, the Egg has LeafGreen's trainer ID) and a Trade session FireRed ↔ LeafGreen (box moved, both saved, both backups = originals, nothing lost).
+- Not done yet: the Pocket top level (APF bridge and its real target commands, PSRAM controller, video to the scaler, data.json/core.json), a Quartus build, anything on a Pocket. Firmware loaded from the .ptl file (so the Lab updates without rebuilding the FPGA) is planned.
+
+## Repository rules
+
+No games, BIOS files or saves are ever committed (see `.gitignore`). The save
+tests in `test/` expect copies of your own saves in `test/saves/` and
+`test/real/`; the CI only builds the tool, the firmware and the simulation.
+Simulation scripts are in `core/sim/scripts/` and expect an SD-card folder
+laid out like the Pocket's (`/Assets/...`, `/Saves/...`).
+
+`lib/nds.h` is the start of the Gen 4/5 library (work in progress).

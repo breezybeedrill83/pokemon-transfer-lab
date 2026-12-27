@@ -1,0 +1,15 @@
+slot 2 0 /Saves/ptlab/common/Pokemon Transfer Lab.sav
+slot 10 60 /Assets/gba/common/LeafGreen.gba
+slot 11 70 /Assets/gba/common/FireRed.gba
+shot 40
+press 40 D
+press 46 A
+shot 52
+press 110 r
+press 116 s
+press 130 D
+press 136 A
+shot 150
+press 300 t
+shot 380
+end 385

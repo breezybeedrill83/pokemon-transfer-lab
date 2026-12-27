@@ -1,0 +1,30 @@
+# Never commit games, BIOS or saves
+*.sav
+*.srm
+*.gba
+*.gb
+*.gbc
+*.nds
+*.bin
+*.ciso
+*.iso
+*.rom
+*.pk3
+*.pk4
+*.pk5
+*.ptl
+test/real/
+test/saves/
+# Build outputs
+*.o
+*.elf
+*.ppm
+/g3tool
+core/sw/firmware.hex
+core/sim/obj/
+core/sim/run*/
+core/sim/backup/
+__pycache__/
+core/sim/firmware.hex
+core/sim/font8x8.hex
+core/sw/firmware.bin

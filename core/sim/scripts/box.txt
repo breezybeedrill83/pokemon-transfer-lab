@@ -1,0 +1,21 @@
+slot 1 0 /Assets/ptlab/common/Pokemon Transfer Lab.ptl
+slot 2 0 /Saves/ptlab/common/Pokemon Transfer Lab.sav
+slot 10 40 /Assets/gba/common/Pokemon - Leaf Green Version (Rev 1).gba
+shot 15
+press 20 A
+shot 30
+shot 70
+press 80 s
+shot 95
+press 100 R
+press 110 l
+shot 120
+press 130 A
+shot 140
+press 150 L
+press 160 l
+press 170 r
+shot 180
+press 190 t
+shot 260
+end 270
