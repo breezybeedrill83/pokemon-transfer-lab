@@ -371,6 +371,11 @@ int gb_text(const uint8_t *d, int n, char *out)
         uint8_t c = d[i];
         char o = '?';
         if (c == 0x50) break;
+        if (c == 0x5D) {               /* in-game trade OT: the game shows "TRAINER" */
+            const char *t = "TRAINER";
+            while (*t) out[k++] = *t++;
+            continue;
+        }
         if (c >= 0x80 && c <= 0x99) o = (char)('A' + c - 0x80);
         else if (c >= 0xA0 && c <= 0xB9) o = (char)('A' + c - 0xA0);
         else if (c >= 0xF6) o = (char)('0' + c - 0xF6);
@@ -379,7 +384,7 @@ int gb_text(const uint8_t *d, int n, char *out)
             case 0x9C: o = ':'; break; case 0x9D: o = ';'; break; case 0xBA: o = 'E'; break;
             case 0xE0: o = '\''; break; case 0xE3: o = '-'; break; case 0xE6: o = '?'; break;
             case 0xE7: o = '!'; break; case 0xE8: case 0xF2: o = '.'; break; case 0xEF: o = 'M'; break;
-            case 0xF3: o = '/'; break; case 0xF4: o = ','; break; case 0xF5: o = 'F'; break;
+            case 0xF3: o = '/'; break; case 0xF1: o = '*'; break; case 0xF4: o = ','; break; case 0xF5: o = 'F'; break;
         }
         out[k++] = o;
     }

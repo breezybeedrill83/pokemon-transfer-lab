@@ -44,6 +44,17 @@ static int g3_plain(const uint8_t *pk3, uint8_t *out)
 
 static uint16_t national3(uint16_t raw) { return raw < NAT3_COUNT ? NAT3[raw] : 0; }
 uint16_t nds_national3(uint16_t raw) { return national3(raw); }
+int nds_ability3(uint16_t sp, int bit) { if (sp > 386) return 0; return (bit && ABIL3[sp][0] != ABIL3[sp][1]) ? ABIL3[sp][1] : ABIL3[sp][0]; }
+int nds_gender3(uint16_t sp, uint32_t pid)
+{
+    uint8_t gr;
+    if (sp > 386) return 2;
+    gr = GENDER3[sp];
+    if (gr == 255) return 2;
+    if (gr == 254) return 1;
+    if (gr == 0) return 0;
+    return (pid & 0xFF) < gr ? 1 : 0;
+}
 
 static int lang_index(int lang)
 {

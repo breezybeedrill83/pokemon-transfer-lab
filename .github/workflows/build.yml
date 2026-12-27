@@ -19,6 +19,7 @@ jobs:
         run: gcc -std=c99 -O2 -Wall -o itemtool tools/itemtool.c lib/items.c lib/g3.c lib/gb.c lib/nds.c
       - name: Evolution tool
         run: gcc -std=c99 -O2 -Wall -o evotool tools/evotool.c lib/evolve.c lib/gb.c lib/g3.c lib/nds.c lib/xfer34.c lib/xfer45.c
+        run: gcc -std=c99 -O2 -Wall -o sumtool tools/sumtool.c lib/summary.c lib/evolve.c lib/items.c lib/gb.c lib/g3.c lib/nds.c lib/xfer34.c lib/xfer45.c
       - name: Firmware
         run: sh core/sw/build.sh
       - name: Simulation build

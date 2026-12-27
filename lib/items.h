@@ -39,5 +39,6 @@ int  item_room(const item_store *st, uint16_t item);
 /* moves up to n; returns how many moved, or -ITEM_ERR_* */
 int  item_move(item_store *src, uint16_t item, int n, item_store *dst);
 const char *item_name(const item_store *st, uint16_t item);
+const char *item_name_gen(int gen, uint16_t item);
 
 #endif

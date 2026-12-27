@@ -109,6 +109,9 @@ int nds_pk3_check(const uint8_t *pk3);
 int nds_pk3_to_pk4(const uint8_t *pk3, uint8_t *pk4, int year, int month, int day);
 /* the National Dex number of a Gen 3 internal species number */
 uint16_t nds_national3(uint16_t raw);
+/* Gen 3 ability of a species (National Dex) for the ability bit; gender from PID (0 M, 1 F, 2 none) */
+int nds_ability3(uint16_t species, int bit);
+int nds_gender3(uint16_t species, uint32_t pid);
 /* Pal Park from a bare 80-byte Pokemon (the Box bank's); clears it if it goes */
 int nds_transfer34_raw(uint8_t *pk3, nds_save *dst, int dbox, int dslot, int year, int month, int day);
 

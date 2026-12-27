@@ -211,3 +211,10 @@ const char *item_name(const item_store *st, uint16_t item)
     if (st->gen == 3) return item < 377 ? ITEM_NAME_POOL + ITEM_NAME3[item] : "?";
     return item < ITEM_MAX_ID ? ITEM_NAME_POOL + ITEM_NAME45[item] : "?";
 }
+
+const char *item_name_gen(int gen, uint16_t item)
+{
+    if (gen == 2) return item < 256 ? ITEM_NAME_POOL + ITEM_NAME2[item] : "?";
+    if (gen == 3) return item < 377 ? ITEM_NAME_POOL + ITEM_NAME3[item] : "?";
+    return item < ITEM_MAX_ID ? ITEM_NAME_POOL + ITEM_NAME45[item] : "?";
+}

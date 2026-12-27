@@ -15,6 +15,8 @@ static const uint16_t EVERSTONE[6] = { 0, 0, 0x70, 195, 229, 229 };
 
 /* ---- tables ------------------------------------------------------------ */
 
+int evo_growth5(uint16_t sp) { return sp < 650 ? GROWTH5[sp] : 0; }
+
 const char *move_name(uint16_t move) { return move < 560 ? MOVE_NAME_POOL + MOVE_NAME_INDEX[move] : "?"; }
 
 int move_pp(int gen, uint16_t move)

@@ -157,6 +157,33 @@ if (cmd == "verify") {
         }
     }
     File.WriteAllBytes(args[2], sav.Write().ToArray());
+} else if (cmd == "summary") {
+    var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
+    for (int b = 0; b < sav.BoxCount; b++) for (int sl = 0; sl < sav.BoxSlotCount; sl++) {
+        var pk = sav.GetBoxSlotAtIndex(b, sl);
+        if (pk.Species == 0) continue;
+        if (!pk.ChecksumValid) { Console.WriteLine($"{b+1}:{sl+1} bad"); continue; }
+        pk.ResetPartyStats();
+        int g = pk.Format;
+        var st = new[] { pk.Stat_HPMax, pk.Stat_ATK, pk.Stat_DEF, pk.Stat_SPE, pk.Stat_SPA, pk.Stat_SPD };
+        var iv = new[] { pk.IV_HP, pk.IV_ATK, pk.IV_DEF, pk.IV_SPE, pk.IV_SPA, pk.IV_SPD };
+        var ev = new[] { pk.EV_HP, pk.EV_ATK, pk.EV_DEF, pk.EV_SPE, pk.EV_SPA, pk.EV_SPD };
+        if (g == 1) { st[5] = -1; iv[5] = -1; ev[5] = -1; }
+        var pps = new[] { pk.Move1_PP, pk.Move2_PP, pk.Move3_PP, pk.Move4_PP }; var ups = new[] { pk.Move1_PPUps, pk.Move2_PPUps, pk.Move3_PPUps, pk.Move4_PPUps }; var mvs = new[] { pk.Move1, pk.Move2, pk.Move3, pk.Move4 };
+        var mv = string.Join(",", Enumerable.Range(0, 4).Select(i => $"{mvs[i]}/{pps[i]}/{ups[i]}"));
+        string extra = g >= 3 ? $" nat={(int)pk.Nature} abil={pk.Ability} ball={pk.Ball} lang={pk.Language} ver={(int)pk.Version} metlv={pk.MetLevel} gender={pk.Gender} shiny={(pk.IsShiny?1:0)} sid={pk.SID16}" : g == 2 ? $" gender={pk.Gender} shiny={(pk.IsShiny?1:0)}" : "";
+        string fr = g >= 2 ? $" fr={pk.CurrentFriendship}" : "";
+        Console.WriteLine($"{b+1}:{sl+1} sp={pk.Species} egg={(pk.IsEgg?1:0)} lv={pk.CurrentLevel} exp={pk.EXP} item={pk.HeldItem} tid={pk.TID16}{fr}{extra} mv={mv} st={string.Join(",", st)} iv={string.Join(",", iv)} ev={string.Join(",", ev)} | {pk.Nickname} | {pk.OriginalTrainerName}");
+    }
+} else if (cmd == "formstats") {
+    for (ushort sp = 1; sp <= 649; sp++) {
+        var b = PersonalTable.B2W2[sp];
+        for (byte f = 1; f < b.FormCount; f++) {
+            var e = PersonalTable.B2W2.GetFormEntry(sp, f);
+            if (e.HP != b.HP || e.ATK != b.ATK || e.DEF != b.DEF || e.SPE != b.SPE || e.SPA != b.SPA || e.SPD != b.SPD)
+                Console.WriteLine($"{sp} {f} {e.HP} {e.ATK} {e.DEF} {e.SPE} {e.SPA} {e.SPD}");
+        }
+    }
 } else if (cmd == "conv45") {
     // conv45 SAVE BOX SLOT: print PKHeX's PK5 (decrypted) for that Gen 4 slot
     var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));

@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 CF="--target=riscv32-unknown-elf -march=rv32imc -mabi=ilp32 -Os -ffreestanding -fno-builtin -nostdlib -Wall -Wno-unused-function"
 clang $CF -c start.S -o start.o
 OBJS="start.o"
-for f in main.c ../../lib/g3.c ../../lib/box3.c ../../lib/gb.c ../../lib/nds.c ../../lib/xfer34.c ../../lib/xfer45.c ../../lib/items.c ../../lib/evolve.c; do
+for f in main.c ../../lib/g3.c ../../lib/box3.c ../../lib/gb.c ../../lib/nds.c ../../lib/xfer34.c ../../lib/xfer45.c ../../lib/items.c ../../lib/evolve.c ../../lib/summary.c; do
     o=$(basename $f .c).o
     clang $CF -c $f -o $o
     OBJS="$OBJS $o"

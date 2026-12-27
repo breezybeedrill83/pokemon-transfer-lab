@@ -57,6 +57,7 @@ int evo_learn(evo_result *r, uint16_t move, int forget);
 int evo_is_hm(int gen, int game_hgss, uint16_t move);
 
 const char *move_name(uint16_t move);
+int evo_growth5(uint16_t species);
 int move_pp(int gen, uint16_t move);
 
 #endif

@@ -1,0 +1,36 @@
+slot 10 0 /Assets/nds/common/Diamond.nds
+slot 11 0 /Assets/gba/common/Emerald.gba
+press 35 D
+press 45 A
+press 65 A
+press 85 A
+press 105 D
+press 111 D
+press 117 D
+press 123 D
+press 129 D
+press 135 D
+press 141 D
+press 147 D
+press 153 D
+press 159 D
+press 165 D
+press 171 D
+press 177 D
+press 183 D
+press 189 D
+press 195 X
+shot 220
+press 225 R
+shot 245
+press 250 R
+shot 270
+press 275 B
+press 285 R
+press 295 X
+shot 320
+press 325 R
+shot 345
+press 350 R
+shot 370
+end 375

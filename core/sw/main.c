@@ -14,6 +14,7 @@
  *
  * Pokemon screens: two panels side by side.
  *   Up/Down slot   Left/Right panel   L/R box   A move one   SELECT move box
+ *   X summary (L/R or Left/Right page, Up/Down next Pokemon)
  *   Y gift box and back (when the Box is open)   START save   B back
  * Item screen: Up/Down item   Left/Right side   A one   X ten   Y all
  *
@@ -33,6 +34,7 @@
 #include "../../lib/xfer.h"
 #include "../../lib/items.h"
 #include "../../lib/evolve.h"
+#include "../../lib/summary.h"
 
 /* ---------------------------------------------------------------- WORK layout */
 #define SAVE_A   (WORK + 0x000000)       /* up to 512 KiB each */
@@ -433,7 +435,7 @@ static void say(const char *a, const char *b, const char *c)
 }
 
 /* text with a name in it: "<pre><name><post>" into one line */
-static char line1[48], line2[48], line3[48];
+static char line1[48], line2[48];
 static char *join(char *out, const char *a, const char *b, const char *c)
 {
     int n = 0;
@@ -616,6 +618,166 @@ static int trade_box(int mode, side *src, side *dst, uint32_t *left, side *l, si
     return moved;
 }
 
+
+/* ---------------------------------------------------------------- summary screen */
+static int lower_has(const char *s, const char *w)
+{
+    for (; *s; s++) {
+        int i = 0;
+        while (w[i] && (s[i] | 32) == w[i]) i++;
+        if (!w[i]) return 1;
+    }
+    return 0;
+}
+
+static int read_summary(side *p, int box, int slot, summary *o)
+{
+    if (p->kind == K_GB) return summary_gb(&p->gb, box, slot, o);
+    if (p->kind == K_NDS) return summary_nds(nds_box_slot(&p->nds, box, slot), p->gen, o);
+    if (p->kind == K_BANK) return summary_g3(box3_slot(BANK, box, slot), 0, o);
+    {
+        int form = p->g3->game == G3_E ? 3 : p->g3->game == G3_FRLG ? (lower_has(p->path, "leaf") ? 2 : 1) : 0;
+        return summary_g3(g3_box_slot(p->g3, box, slot), form, o);
+    }
+}
+
+static void row(int r, const char *label, const char *value, uint16_t va)
+{
+    put(r, 2, label, attr(C_GREY, C_BG));
+    put(r, 14, value, va);
+}
+static void rownum(int r, const char *label, uint32_t v)
+{
+    put(r, 2, label, attr(C_GREY, C_BG));
+    putnum(r, 14, v, attr(C_WHITE, C_BG));
+}
+
+static void draw_summary(side *p, int page, const summary *o, const view *v)
+{
+    static const char *const PAGES[3] = { "INFO", "STATS", "MOVES" };
+    char buf[48];
+    uint16_t w = attr(C_WHITE, C_BG);
+    cls();
+    title_bar("SUMMARY");
+    for (int i = 0; i < 3; i++)
+        put(2, 2 + i * 9, PAGES[i], i == page ? attr(C_BG, C_YELLOW) : attr(C_GREY, C_BG));
+    put(2, COLS - 1 - slen(p->name), p->name, attr(C_LBLUE, C_BG));
+    if (v->gift) {
+        put(5, 2, "A GIFT EGG IS WAITING HERE.", w);
+        put(7, 2, "ITS TRAINER, ID AND NATURE ARE SET", attr(C_GREY, C_BG));
+        put(8, 2, "WHEN A GAME TAKES IT FROM THE BOX.", attr(C_GREY, C_BG));
+        status("B BACK");
+        return;
+    }
+    if (o->bad) { put(5, 2, "BAD EGG: THIS DATA IS DAMAGED.", attr(C_RED, C_BG)); status("B BACK"); return; }
+    /* name line, always shown */
+    put(4, 2, o->nick, attr(C_YELLOW, C_BG));
+    if (o->gender == 0) put(4, 14, "M", attr(C_LBLUE, C_BG));
+    else if (o->gender == 1) put(4, 14, "F", attr(C_PINK, C_BG));
+    if (o->shiny) put(4, 17, "SHINY", attr(C_YELLOW, C_RED));
+    if (!o->egg) { put(4, 30, "LV", attr(C_GREY, C_BG)); putnum(4, 33, (uint32_t)o->level, w); }
+    buf[0] = '#'; buf[1] = (char)('0' + o->species / 100); buf[2] = (char)('0' + o->species / 10 % 10); buf[3] = (char)('0' + o->species % 10); buf[4] = ' '; buf[5] = 0;
+    put(5, 2, buf, attr(C_GREY, C_BG));
+    put(5, 7, o->egg ? "EGG" : species_name(o->species), w);
+    if (o->egg && o->species) { put(5, 11, "(", attr(C_GREY, C_BG)); put(5, 12, species_name(o->species), attr(C_GREY, C_BG)); }
+
+    if (page == 0) {
+        int r = 8;
+        put(r, 2, "OT", attr(C_GREY, C_BG)); put(r, 14, o->ot, o->ot_gender == 1 ? attr(C_PINK, C_BG) : o->ot_gender == 0 ? attr(C_LBLUE, C_BG) : w); r++;
+        rownum(r, "ID NO.", o->tid);
+        if (o->gen >= 3) { put(r, 22, "SID", attr(C_GREY, C_BG)); putnum(r, 26, o->sid, w); }
+        r += 2;
+        if (o->gen >= 2) { row(r++, "ITEM", o->item ? item_name_gen(o->gen, o->item) : "NONE", w); }
+        if (o->nature >= 0) row(r++, "NATURE", nature_name(o->nature), w);
+        if (o->ability > 0) row(r++, "ABILITY", ability_name(o->ability), w);
+        rownum(r++, "EXP. POINTS", o->exp);
+        if (o->friendship >= 0) { rownum(r, o->egg ? "EGG CYCLES" : "FRIENDSHIP", (uint32_t)o->friendship); r++; }
+        r++;
+        if (o->ball > 0) row(r++, "BALL", ball_name(o->ball), w);
+        if (o->met_level >= 0) {
+            put(r, 2, o->met_level ? "MET AT LV" : "MET", attr(C_GREY, C_BG));
+            if (o->met_level) putnum(r, 14, (uint32_t)o->met_level, w);
+            else put(r, 14, "FROM AN EGG", w);
+            if (o->met_year > 2000 && o->met_month) {
+                char d[12]; int y = o->met_year;
+                d[0] = (char)('0' + y / 1000); d[1] = (char)('0' + y / 100 % 10); d[2] = (char)('0' + y / 10 % 10); d[3] = (char)('0' + y % 10);
+                d[4] = '-'; d[5] = (char)('0' + o->met_month / 10); d[6] = (char)('0' + o->met_month % 10);
+                d[7] = '-'; d[8] = (char)('0' + o->met_day / 10); d[9] = (char)('0' + o->met_day % 10); d[10] = 0;
+                put(r, 22, d, w);
+            }
+            r++;
+        }
+        if (o->version > 0) row(r++, "FROM", game_name_of(o->version), w);
+        if (o->language > 0) row(r++, "LANGUAGE", language_name(o->language), w);
+        if (o->pokerus) row(r++, "POKERUS", o->pokerus == 1 ? "INFECTED" : "CURED", attr(C_PINK, C_BG));
+        if (o->fateful) row(r++, "", "FATEFUL ENCOUNTER", attr(C_LBLUE, C_BG));
+    } else if (page == 1) {
+        static const char *const N[6] = { "HP", "ATTACK", "DEFENSE", "SPEED", "SP. ATK", "SP. DEF" };
+        int up = o->nature >= 0 ? o->nature / 5 + 1 : -1, dn = o->nature >= 0 ? o->nature % 5 + 1 : -1;
+        if (up == dn) up = dn = -1;
+        put(8, 14, "STAT", attr(C_GREY, C_BG));
+        put(8, 22, o->gen <= 2 ? "DV" : "IV", attr(C_GREY, C_BG));
+        put(8, 28, o->gen <= 2 ? "STAT EXP" : "EV", attr(C_GREY, C_BG));
+        for (int i = 0; i < 6; i++) {
+            int r = 10 + i * 2;
+            if (o->gen == 1 && i == 5) break;
+            put(r, 2, o->gen == 1 && i == 4 ? "SPECIAL" : N[i], i == up ? attr(C_RED, C_BG) : i == dn ? attr(C_LBLUE, C_BG) : attr(C_GREY, C_BG));
+            if (i == up) put(r, 10, "+", attr(C_RED, C_BG));
+            if (i == dn) put(r, 10, "-", attr(C_LBLUE, C_BG));
+            putnum(r, 14, (uint32_t)o->stats[i], w);
+            putnum(r, 22, (uint32_t)o->ivs[i], w);
+            putnum(r, 28, (uint32_t)o->evs[i], w);
+        }
+        if (o->gen >= 3) put(24, 2, "+ RAISED BY ITS NATURE  - LOWERED", attr(C_GREY, C_BG));
+        put(26, 2, "STATS ARE WORKED OUT AS THE GAME DOES", attr(C_GREY, C_BG));
+        put(27, 2, "(BOXED POKEMON DON'T STORE THEM).", attr(C_GREY, C_BG));
+    } else {
+        put(8, 2, "MOVE", attr(C_GREY, C_BG));
+        put(8, 24, "PP", attr(C_GREY, C_BG));
+        put(8, 32, "PP UP", attr(C_GREY, C_BG));
+        for (int i = 0; i < 4; i++) {
+            int r = 10 + i * 3;
+            if (!o->moves[i]) { put(r, 2, "-", attr(C_GREY, C_BG)); continue; }
+            put(r, 2, move_name(o->moves[i]), w);
+            int n = putnum(r, 22, (uint32_t)o->pp[i], w);
+            put(r, 22 + n, "/", attr(C_GREY, C_BG));
+            putnum(r, 23 + n, (uint32_t)o->ppmax[i], w);
+            putnum(r, 34, (uint32_t)o->ppups[i], w);
+        }
+    }
+    status("L/R PAGE  UP/DOWN POKEMON  B BACK");
+}
+
+/* the summary of the Pokemon under the cursor; Up/Down go through the box */
+static void run_summary(side *p)
+{
+    int page = 0;
+    for (;;) {
+        summary o; view v;
+        look(p, p->box, p->cur, &v);
+        if (!v.present) return;
+        if (!v.gift) read_summary(p, p->box, p->cur, &o); else memset(&o, 0, sizeof o);
+        draw_summary(p, page, &o, &v);
+        for (;;) {
+            uint32_t k = pressed();
+            if (!k) continue;
+            if (k & B_B) return;
+            if (k & (B_LEFT | B_L)) { page = (page + 2) % 3; break; }
+            if (k & (B_RIGHT | B_R)) { page = (page + 1) % 3; break; }
+            if (k & (B_UP | B_DOWN)) {
+                int step = (k & B_UP) ? nslots(p) - 1 : 1, c = p->cur;
+                for (int i = 0; i < nslots(p); i++) {
+                    c = (c + step) % nslots(p);
+                    view t; look(p, p->box, c, &t);
+                    if (t.present) break;
+                }
+                p->cur = c;
+                break;
+            }
+        }
+    }
+}
+
 /* ---------------------------------------------------------------- Pokemon screen */
 static void draw_panel(side *p, int col, int focus)
 {
@@ -655,9 +817,9 @@ static void draw_mons(int mode, side *l, side *r, int focus)
     draw_panel(l, 0, focus == 0);
     draw_panel(r, 20, focus == 1);
     fill(34, 0, COLS, attr(C_GREY, C_BG));
-    if (mode == M_BOX) put(34, 1, "A MOVE SEL WHOLE BOX Y GIFT START SAVE", attr(C_GREY, C_BG));
-    else if (mode == M_TRANSFER) put(34, 1, "A SEND  SEL SEND BOX  L/R BOX  START", attr(C_GREY, C_BG));
-    else put(34, 1, "A MOVE  SEL WHOLE BOX  L/R BOX  START", attr(C_GREY, C_BG));
+    if (mode == M_BOX) put(34, 1, "A MOVE SEL BOX X SUMMARY Y GIFT START", attr(C_GREY, C_BG));
+    else if (mode == M_TRANSFER) put(34, 1, "A SEND SEL SEND BOX X SUMMARY START", attr(C_GREY, C_BG));
+    else put(34, 1, "A MOVE SEL WHOLE BOX X SUMMARY START", attr(C_GREY, C_BG));
 }
 
 static void show_error(const char *what)
@@ -699,6 +861,10 @@ static void run_mons(int mode, side *l, side *r)
         if (p & B_L) f->box = (f->box + nboxes(f) - 1) % nboxes(f);
         if (p & B_R) f->box = (f->box + 1) % nboxes(f);
         if (f->cur >= nslots(f)) f->cur = nslots(f) - 1;
+        if (p & B_X) {
+            view v; look(f, f->box, f->cur, &v);
+            if (v.present) { run_summary(f); cls(); shown = 0; }
+        }
         if ((p & B_Y) && bank) {
             if (bank->box == BOX3_GIFT_BOX) bank->box = back_box;
             else { back_box = bank->box; bank->box = BOX3_GIFT_BOX; }
