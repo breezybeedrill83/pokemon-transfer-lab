@@ -130,6 +130,19 @@ uint8_t *nds_box_slot(nds_save *s, int box, int slot)
     return s->raw + off + (uint32_t)slot * NDS_PK_SIZE;
 }
 
+/* release: an empty slot, as the games leave one */
+int nds_release(nds_save *s, int box, int slot)
+{
+    uint8_t *p = nds_box_slot(s, box, slot);
+    nds_mon_info m;
+    if (!p) return NDS_X_RANGE;
+    nds_mon_decode(p, &m);
+    if (!m.present) return NDS_X_EMPTY;
+    nds_clear_slot(p);
+    s->dirty = 1;
+    return NDS_X_OK;
+}
+
 uint32_t nds_trainer_id(nds_save *s)
 {
     if (s->gen == 4) return rd32(s->raw + s->general + g4_trainer_off(s) + 0x10);

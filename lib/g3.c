@@ -249,6 +249,19 @@ int g3_move(g3_save *src, int sbox, int sslot, g3_save *dst, int dbox, int dslot
     return G3_OK;
 }
 
+/* release: the slot emptied as the game does (ZeroBoxMonData) */
+int g3_release(g3_save *s, int box, int slot)
+{
+    uint8_t *p = g3_box_slot(s, box, slot);
+    g3_mon_info m;
+    if (!p) return G3_ERR_RANGE;
+    g3_mon_decode(p, &m);
+    if (!m.present) return G3_ERR_EMPTY;
+    clr(p, G3_PK3_SIZE);
+    s->dirty = 1;
+    return G3_OK;
+}
+
 /* ---- writing ----------------------------------------------------------- */
 
 int g3_commit(g3_save *s)

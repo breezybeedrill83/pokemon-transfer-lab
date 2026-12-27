@@ -30,14 +30,17 @@ it, and treat the first runs as a test.
 
   | Button | Does |
   |---|---|
-  | A | choose / move |
-  | B | back |
+  | A | menu: MOVE (first, so A A moves), SUMMARY, RELEASE |
   | X | summary |
-  | Y | Pokémon Box / gift box |
-  | L / R | change box |
+  | Y | one or many: the cursor turns green for many. Then A marks, SELECT marks the whole box, Y opens MOVE THEM / RELEASE THEM, B stops |
+  | L / R | change box (the Pokémon Box's gift box comes after box 50) |
   | SELECT | whole box |
   | START | save |
+  | B | back |
 
+* **Releasing:** it asks first, with NO chosen. Nothing is gone until you save
+  (with START, after the usual backup). Eggs and waiting gifts can't be released,
+  as in the games.
 * **Files the Lab makes:**
   * `/Saves/ptlab/common/Pokemon Box.ptb`: the Gen 3 Box. It is made the first
     time if missing. A damaged one is never overwritten (Box mode is turned off

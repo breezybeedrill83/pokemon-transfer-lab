@@ -77,6 +77,8 @@ int      nds_move_box(nds_save *src, int sbox, nds_save *dst, int dbox, uint32_t
 
 /* write an empty slot the way PKHeX does (an encrypted blank) */
 void     nds_clear_slot(uint8_t *pk);
+/* Release the Pokemon in a box slot (an NDS_X_ code). */
+int      nds_release(nds_save *s, int box, int slot);
 
 /* trainer ID (TID low 16, SID high 16) */
 uint32_t nds_trainer_id(nds_save *s);

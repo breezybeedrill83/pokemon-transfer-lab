@@ -7,12 +7,12 @@
         "mappings": [
           {
             "id": 0,
-            "name": "A (choose / move)",
+            "name": "A (menu: move, summary, release / mark)",
             "key": "pad_btn_a"
           },
           {
             "id": 1,
-            "name": "B (back)",
+            "name": "B (back / stop marking)",
             "key": "pad_btn_b"
           },
           {
@@ -22,12 +22,12 @@
           },
           {
             "id": 3,
-            "name": "Y (Pokemon Box / gift box)",
+            "name": "Y (one or many: yellow / green cursor)",
             "key": "pad_btn_y"
           },
           {
             "id": 4,
-            "name": "L (box left)",
+            "name": "L (box left; gift box after box 50)",
             "key": "pad_trig_l"
           },
           {
@@ -37,7 +37,7 @@
           },
           {
             "id": 6,
-            "name": "Select (whole box / cartridge)",
+            "name": "Select (whole box / mark all / cartridge)",
             "key": "pad_btn_select"
           },
           {

@@ -84,6 +84,8 @@ const uint8_t *g3_box_name(g3_save *s, int box);
  * src and dst may be the same save. Within Gen 3 the stored bytes are moved as
  * they are: the encryption key comes from the Pokemon's own PID and OT ID. */
 int  g3_move(g3_save *src, int sbox, int sslot, g3_save *dst, int dbox, int dslot);
+/* Release (delete) the Pokemon in a box slot. */
+int  g3_release(g3_save *s, int box, int slot);
 
 /* Move every Pokemon of box sbox in src into dst, starting with the free
  * slots of dbox and going on into the following boxes (wrapping round to box

@@ -67,7 +67,7 @@ static void dbg(const char *s) { while (*s) IO_DEBUG = (uint8_t)*s++; }
 
 /* ---------------------------------------------------------------- text screen */
 enum { C_BG = 0, C_WHITE = 1, C_BLUE = 2, C_RED = 3, C_GREEN = 4, C_YELLOW = 5, C_GREY = 6,
-       C_PANEL = 7, C_LBLUE = 8, C_PINK = 9, C_DBLUE = 10 };
+       C_PANEL = 7, C_LBLUE = 8, C_PINK = 9, C_DBLUE = 10, C_MINT = 13 };
 static uint16_t attr(int fg, int bg) { return (uint16_t)((bg << 12) | (fg << 8)); }
 
 static void put(int row, int col, const char *s, uint16_t a)
@@ -392,11 +392,12 @@ static int first_free(side *s, int box)
 }
 
 /* messages for refusals */
-enum { E_OK, E_FULL, E_EMPTY, E_BAD, E_EGG, E_HM, E_ITEM, E_SPECIES, E_MOVE, E_WAY, E_GIFT, E_OTHER };
+enum { E_OK, E_FULL, E_EMPTY, E_BAD, E_EGG, E_HM, E_ITEM, E_SPECIES, E_MOVE, E_WAY, E_GIFT, E_OTHER, E_EGG_STAY, E_GIFT_STAY };
 static const char *const E_TEXT[] = {
     "MOVED", "NO ROOM IN THAT BOX", "NOTHING THERE", "THAT DATA IS DAMAGED", "EGGS CAN'T GO",
     "IT KNOWS AN HM", "ITS ITEM CAN'T GO", "NOT IN THAT GENERATION", "IT KNOWS A NEWER MOVE",
-    "TRANSFERS ONLY GO FORWARD", "TAKE GIFTS TO A GEN 3 GAME FIRST", "CAN'T MOVE THAT ONE" };
+    "TRANSFERS ONLY GO FORWARD", "TAKE GIFTS TO A GEN 3 GAME FIRST", "CAN'T MOVE THAT ONE",
+    "EGGS CAN'T BE RELEASED", "A GIFT CAN'T BE RELEASED" };
 
 static int from_x(int r)
 {
@@ -551,9 +552,8 @@ static char *join(char *out, const char *a, const char *b, const char *c)
     return out;
 }
 
-static int yes_no(void)
+static int yes_no_from(int cur)
 {
-    int cur = 0;
     for (;;) {
         fill(30, 28, 10, attr(C_WHITE, C_DBLUE)); fill(31, 28, 10, attr(C_WHITE, C_DBLUE));
         put(30, 30, "YES", cur == 0 ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_DBLUE));
@@ -565,12 +565,33 @@ static int yes_no(void)
     }
 }
 
+static int yes_no(void) { return yes_no_from(0); }
+
 static void ask_box(const char *a, const char *b)
 {
     for (int r = 26; r < 34; r++) fill(r, 0, COLS, attr(C_WHITE, C_DBLUE));
     fill(26, 0, COLS, attr(C_YELLOW, C_DBLUE));
     put(28, 2, a, attr(C_WHITE, C_DBLUE));
     if (b) put(29, 2, b, attr(C_WHITE, C_DBLUE));
+}
+
+/* a small menu in the message box: the item chosen, or -1 for B */
+static int menu_box(const char *title, const char *const *items, int n)
+{
+    int cur = 0;
+    for (;;) {
+        for (int r = 26; r < 34; r++) fill(r, 0, COLS, attr(C_WHITE, C_DBLUE));
+        fill(26, 0, COLS, attr(C_YELLOW, C_DBLUE));
+        put(27, 2, title, attr(C_YELLOW, C_DBLUE));
+        for (int i = 0; i < n; i++)
+            put(28 + i, 4, items[i], i == cur ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_DBLUE));
+        uint32_t p;
+        while (!(p = pressed())) ;
+        if (p & B_UP) cur = (cur + n - 1) % n;
+        if (p & B_DOWN) cur = (cur + 1) % n;
+        if (p & B_A) return cur;
+        if (p & B_B) return -1;
+    }
 }
 
 /* which move to forget for the new one: 0-3, or -1 to give up */
@@ -906,8 +927,13 @@ static int is_shiny(side *p, int box, int slot)
     return ((id & 0xFFFF) ^ (id >> 16) ^ (o.pid >> 16) ^ (o.pid & 0xFFFF)) < 8;
 }
 
+/* single (yellow cursor) or multiple (green cursor) selection, Gen 4 PC style */
+static int multi;
+static uint32_t marks[2];                    /* marked slots of each panel's box */
+
 static void draw_panel(side *p, int col, int focus)
 {
+    uint32_t mk = marks[col ? 1 : 0];
     uint16_t head = attr(C_WHITE, focus ? C_BLUE : C_GREY);
     fill(2, col, 20, head);
     put(2, col + 1, p->name, head);
@@ -923,10 +949,11 @@ static void draw_panel(side *p, int col, int focus)
         if (i >= nslots(p)) { fill(row, col, 20, attr(C_GREY, C_BG)); continue; }
         view v;
         look(p, p->box, i, &v);
-        int sel = focus && i == p->cur;
-        uint16_t a = sel ? attr(C_BG, C_YELLOW) : attr(v.present ? C_WHITE : C_GREY, C_PANEL);
+        int sel = focus && i == p->cur, marked = (mk >> i) & 1;
+        uint16_t a = sel ? (multi ? attr(C_WHITE, C_GREEN) : attr(C_BG, C_YELLOW))
+                   : attr(marked ? C_MINT : v.present ? C_WHITE : C_GREY, C_PANEL);
         fill(row, col, 20, a);
-        char num[4] = { (char)('0' + (i + 1) / 10), (char)('0' + (i + 1) % 10), ' ', 0 };
+        char num[4] = { (char)('0' + (i + 1) / 10), (char)('0' + (i + 1) % 10), marked ? '+' : ' ', 0 };
         put(row, col, num, a);
         if (!v.present) { put(row, col + 3, "-", a); continue; }
         if (v.gift) { put(row, col + 3, "GIFT EGG", a); put(row, col + 15, "NEW", sel ? a : attr(C_PINK, C_PANEL)); continue; }
@@ -949,9 +976,9 @@ static void draw_mons(int mode, side *l, side *r, int focus)
     draw_panel(l, 0, focus == 0);
     draw_panel(r, 20, focus == 1);
     fill(34, 0, COLS, attr(C_GREY, C_BG));
-    if (mode == M_BOX) put(34, 1, "A MOVE SEL BOX X SUMMARY Y GIFT START", attr(C_GREY, C_BG));
-    else if (mode == M_TRANSFER) put(34, 1, "A SEND SEL SEND BOX X SUMMARY START", attr(C_GREY, C_BG));
-    else put(34, 1, "A MOVE SEL WHOLE BOX X SUMMARY START", attr(C_GREY, C_BG));
+    if (multi) put(34, 1, "A MARK SEL ALL Y MARKED.. B STOP", attr(C_MINT, C_BG));
+    else if (mode == M_TRANSFER) put(34, 1, "A MENU Y MULTI SEL SEND BOX START SAVE", attr(C_GREY, C_BG));
+    else put(34, 1, "A MENU Y MULTI SEL WHOLE BOX START SAVE", attr(C_GREY, C_BG));
 }
 
 static void show_error(const char *what)
@@ -981,9 +1008,88 @@ static void save_failed(int e)
     status("SAVE FAILED"); putnum(ROWS - 1, 13, (uint32_t)e, attr(C_YELLOW, C_DBLUE)); pause(120);
 }
 
+/* ---------------------------------------------------------------- release and marked Pokemon */
+/* release one Pokemon (the Lab's change; written with START, after a backup) */
+static int release_one(side *s, int box, int slot)
+{
+    view v;
+    look(s, box, slot, &v);
+    if (!v.present) return E_EMPTY;
+    if (v.gift) return E_GIFT_STAY;
+    if (v.egg) return E_EGG_STAY;                   /* as the games: an Egg can't be released */
+    int r;
+    switch (s->kind) {
+    case K_GB:   r = gb_release(&s->gb, box, slot); break;
+    case K_G3:   r = g3_release(s->g3, box, slot); break;
+    case K_NDS:  r = nds_release(&s->nds, box, slot); break;
+    default:     r = box3_release(BANK, box, slot); break;
+    }
+    return r ? E_OTHER : E_OK;
+}
+
+static char *numstr(uint32_t v, char *b)
+{
+    char t[12]; int n = 0, k = 0;
+    do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
+    while (n) b[k++] = t[--n];
+    b[k] = 0;
+    return b;
+}
+
+static int count_bits(uint32_t m) { int c = 0; while (m) { c += m & 1; m >>= 1; } return c; }
+
+/* the marked ones: released last slot first (a Gen 1-2 box closes up behind each) */
+static int release_marked(side *s, uint32_t mk, int *kept)
+{
+    int n = 0;
+    *kept = 0;
+    for (int i = 29; i >= 0; i--) {
+        if (!((mk >> i) & 1)) continue;
+        if (release_one(s, s->box, i) == E_OK) n++; else (*kept)++;
+    }
+    return n;
+}
+
+/* the marked ones to the other game: its box, then the next ones with room, one
+   at a time through move_one (so every rule and trade evolution applies) */
+static int move_marked(int mode, side *src, side *dst, uint32_t mk, int *kept, side *l, side *rr, int focus)
+{
+    int moved = 0, home = dst->box, cur = src->cur, gone = 0, nb = nboxes(dst);
+    *kept = 0;
+    if (!can_go(mode, src, dst)) return -1;
+    for (int i = 0; i < nslots(src); i++) {
+        if (!((mk >> i) & 1)) continue;
+        int at = src->kind == K_GB ? i - gone : i;        /* a Gen 1-2 box closes up */
+        int box = -1;
+        for (int b = 0; b < nb; b++) {
+            int bx = (home + b) % nb;
+            if (src == dst && bx == src->box) continue;
+            if (dst->kind == K_BANK && bx == BOX3_GIFT_BOX) continue;
+            if (dst->kind == K_GB ? gb_box_count(&dst->gb, bx) < GB_BOX_SLOTS : first_free(dst, bx) >= 0) { box = bx; break; }
+        }
+        if (box < 0) { (*kept)++; continue; }
+        src->cur = at; dst->box = box;
+        int e = move_one(mode, src, dst);
+        dst->box = home;
+        if (e) { (*kept)++; continue; }
+        moved++; gone++;
+        after_trade(mode, src, dst, l, rr, focus);
+    }
+    src->cur = cur;
+    return moved;
+}
+
+static int confirm_release(const char *what, const char *count)
+{
+    ask_box(join(line1, "RELEASE ", what, count), "IT'S GONE FOR GOOD ONCE YOU SAVE.");
+    return yes_no_from(1);                          /* NO is chosen to start with */
+}
+
 static void run_mons(int mode, side *l, side *r)
 {
-    int focus = 0, dirty = 0, back_box = 0;
+    int focus = 0, dirty = 0;
+    int mark_box[2] = { l->box, r->box };
+    multi = 0; marks[0] = marks[1] = 0;
     side *bank = r->kind == K_BANK ? r : l->kind == K_BANK ? l : 0;
     if (bank && gifts_waiting() && mode != M_TRANSFER) { bank->box = BOX3_GIFT_BOX; focus = bank == r; }
     cls();
@@ -995,27 +1101,92 @@ static void run_mons(int mode, side *l, side *r)
         if (!p) continue;
         side *f = focus ? r : l, *o = focus ? l : r;
         int shown = 0;
+        // a panel's marks belong to the box they were made in
+        #define KEEP_MARKS() do { for (int s_ = 0; s_ < 2; s_++) { side *q = s_ ? r : l; \
+            if (q->box != mark_box[s_]) { marks[s_] = 0; mark_box[s_] = q->box; } } } while (0)
         if (p & B_UP) f->cur = (f->cur + nslots(f) - 1) % nslots(f);
         if (p & B_DOWN) f->cur = (f->cur + 1) % nslots(f);
         if (p & (B_LEFT | B_RIGHT)) { focus ^= 1; f = focus ? r : l; o = focus ? l : r; }
         if (p & B_L) f->box = (f->box + nboxes(f) - 1) % nboxes(f);
         if (p & B_R) f->box = (f->box + 1) % nboxes(f);
         if (f->cur >= nslots(f)) f->cur = nslots(f) - 1;
+        KEEP_MARKS();
+        uint32_t *mk = &marks[focus];
         if (p & B_X) {
             view v; look(f, f->box, f->cur, &v);
             if (v.present) { run_summary(f); cls(); shown = 0; }
         }
-        if ((p & B_Y) && bank) {
-            if (bank->box == BOX3_GIFT_BOX) bank->box = back_box;
-            else { back_box = bank->box; bank->box = BOX3_GIFT_BOX; }
-            focus = bank == r; bank->cur = 0;
-        }
+        // ---- multiple selection: A marks, SELECT marks the box, Y acts, B stops
+        if (multi) {
+            if (p & B_A) { view v; look(f, f->box, f->cur, &v); if (v.present) *mk ^= 1u << f->cur; }
+            if (p & B_SELECT) {
+                uint32_t all = 0;
+                for (int i = 0; i < nslots(f); i++) { view v; look(f, f->box, i, &v); if (v.present) all |= 1u << i; }
+                *mk = (*mk & all) == all ? 0 : all;
+            }
+            if (p & B_B) { multi = 0; marks[0] = marks[1] = 0; }
+            if (p & B_Y) {
+                if (!*mk) multi = 0;
+                else {
+                    static const char *const ITEMS[] = { "MOVE THEM", "RELEASE THEM", "UNMARK ALL", "KEEP MARKING" };
+                    char t[24]; scpy(t, "MARKED: "); int n = slen(t);
+                    int c = count_bits(*mk); if (c >= 10) t[n++] = (char)('0' + c / 10); t[n++] = (char)('0' + c % 10); t[n] = 0;
+                    int ch = menu_box(t, ITEMS, 4);
+                    int kept = 0, done = -1;
+                    if (ch == 0) done = move_marked(mode, f, o, *mk, &kept, l, r, focus);
+                    if (ch == 1) {
+                        char cnt[8]; int k = 0; if (c >= 10) cnt[k++] = (char)('0' + c / 10); cnt[k++] = (char)('0' + c % 10); cnt[k] = 0;
+                        if (confirm_release(cnt, c == 1 ? " POKEMON?" : " POKEMON?")) done = release_marked(f, *mk, &kept);
+                        else ch = 3;
+                    }
+                    if (ch == 2) *mk = 0;
+                    if (ch == 0 || ch == 1) {
+                        if (done > 0) dirty = 1;
+                        *mk = 0; multi = 0;
+                        draw_mons(mode, l, r, focus);
+                        if (done == -1) show_error(E_TEXT[E_WAY]);
+                        else {
+                            char a[8], b[8], msg[48];
+                            numstr((uint32_t)done, a); numstr((uint32_t)kept, b);
+                            if (ch == 0) join(msg, mode == M_TRANSFER ? "SENT " : "MOVED ", a, 0);
+                            else join(msg, "RELEASED ", a, 0);
+                            if (kept) { int n = slen(msg); join(msg + n, ch == 0 ? "  STAYED " : "  KEPT ", b, ch == 0 ? "" : " (EGGS/GIFTS)"); }
+                            status(msg);
+                        }
+                        shown = 1;
+                    }
+                }
+            }
+            p &= ~(uint32_t)(B_A | B_B | B_Y | B_SELECT);
+        } else if (p & B_Y) multi = 1;
+        // ---- one Pokemon: A opens its menu (MOVE first, so A A still moves)
         if (p & B_A) {
-            int e = move_one(mode, f, o);
-            if (e == E_OK) { dirty = 1; after_trade(mode, f, o, l, r, focus); }
-            draw_mons(mode, l, r, focus);
-            if (e) show_error(E_TEXT[e]); else status(mode == M_TRANSFER ? "SENT" : "MOVED");
-            shown = 1;
+            view v; look(f, f->box, f->cur, &v);
+            int ch = 0;
+            if (v.present) {
+                static const char *const ITEMS[] = { "MOVE", "SUMMARY", "RELEASE", "CANCEL" };
+                char nm[16]; scpy(nm, v.egg ? "EGG" : v.gift ? "GIFT EGG" : species_name(v.species));
+                ch = menu_box(nm, ITEMS, 4);
+                if (ch == 1) { run_summary(f); cls(); }
+                if (ch == 2) {
+                    if (v.egg || v.gift) { draw_mons(mode, l, r, focus); show_error(E_TEXT[v.gift ? E_GIFT_STAY : E_EGG_STAY]); }
+                    else if (confirm_release(nm, "?")) {
+                        int e = release_one(f, f->box, f->cur);
+                        if (e == E_OK) dirty = 1;
+                        draw_mons(mode, l, r, focus);
+                        if (e) show_error(E_TEXT[e]); else status(join(line2, "BYE BYE, ", nm, "!"));
+                    } else { draw_mons(mode, l, r, focus); box_status(mode); }
+                    shown = 1;
+                }
+                if (ch == 3 || ch < 0) { draw_mons(mode, l, r, focus); box_status(mode); shown = 1; }
+            }
+            if (ch == 0) {
+                int e = move_one(mode, f, o);
+                if (e == E_OK) { dirty = 1; after_trade(mode, f, o, l, r, focus); }
+                draw_mons(mode, l, r, focus);
+                if (e) show_error(E_TEXT[e]); else status(mode == M_TRANSFER ? "SENT" : "MOVED");
+                shown = 1;
+            }
         }
         if (p & B_SELECT) {
             uint32_t left = 0;
@@ -1046,7 +1217,7 @@ static void run_mons(int mode, side *l, side *r)
         }
         if (!shown) {
             draw_mons(mode, l, r, focus);
-            if (bank && bank->box == BOX3_GIFT_BOX && gifts_waiting()) status("GIFTS: A TO TAKE ONE  Y BACK");
+            if (bank && bank->box == BOX3_GIFT_BOX && gifts_waiting()) status("GIFTS: A TO TAKE ONE  L/R OTHER BOXES");
             else box_status(mode);
         }
     }

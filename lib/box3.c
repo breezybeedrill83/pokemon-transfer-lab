@@ -158,6 +158,19 @@ void box3_info(uint8_t *bank, int box, int slot, g3_mon_info *out)
     g3_mon_decode(p, out);
 }
 
+/* release a Pokemon from the bank (a gift not yet taken can't be) */
+int box3_release(uint8_t *bank, int box, int slot)
+{
+    uint8_t *p = box3_slot(bank, box, slot);
+    g3_mon_info m;
+    if (!p) return BOX3_ERR_RANGE;
+    if (gift_tag(bank, box, slot)) return BOX3_ERR_BAD_MON;
+    g3_mon_decode(p, &m);
+    if (!m.present) return BOX3_ERR_EMPTY;
+    clr(p, G3_PK3_SIZE);
+    return BOX3_OK;
+}
+
 int box3_free(uint8_t *bank, int box)
 {
     int i, n = 0;

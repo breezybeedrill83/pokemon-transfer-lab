@@ -71,6 +71,8 @@ uint8_t *box3_slot(uint8_t *bank, int box, int slot);
  * Egg of its species with present = 1 and pid = 0. */
 void box3_info(uint8_t *bank, int box, int slot, g3_mon_info *out);
 int  box3_free(uint8_t *bank, int box);
+/* Release a Pokemon from the bank (not a gift Egg waiting there). */
+int  box3_release(uint8_t *bank, int box, int slot);
 
 /* Game -> bank. Counts as a deposit, then grants any reward now due. */
 int  box3_deposit(uint8_t *bank, g3_save *s, int sbox, int sslot, int bbox, int bslot);

@@ -62,6 +62,8 @@ uint16_t gb_trainer_id(gb_save *s);
 
 /* within one save or between two of the same generation */
 int  gb_move(gb_save *src, int sbox, int sslot, gb_save *dst, int dbox);
+/* Release a Pokemon: the box's later Pokemon move up one slot. */
+int  gb_release(gb_save *s, int box, int slot);
 /* moves a whole box into dbox and the boxes after it; returns how many */
 int  gb_move_box(gb_save *src, int sbox, gb_save *dst, int dbox, uint32_t *left);
 

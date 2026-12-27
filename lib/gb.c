@@ -198,6 +198,17 @@ static int list_add(gb_save *s, uint8_t *l, const gb_mon *m)
     return GB_OK;
 }
 
+/* release: taken out of the box list, the ones after it move up one */
+int gb_release(gb_save *s, int box, int slot)
+{
+    uint8_t *l;
+    if (box < 0 || box >= s->boxes) return GB_ERR_RANGE;
+    l = box_list(s, box);
+    if (slot < 0 || slot >= l[0]) return GB_ERR_EMPTY;
+    list_remove(s, l, slot);
+    return GB_OK;
+}
+
 int gb_move(gb_save *src, int sbox, int sslot, gb_save *dst, int dbox)
 {
     gb_mon m;
