@@ -79,3 +79,9 @@ on every push.
 CI does it: the `pocket` job builds the firmware, runs Quartus 21.1 Lite in the
 `raetro/quartus:21.1` container, turns `ap_core.rbf` into `bitstream.rbf_r` and
 zips `core/pocket/dist` with it (`tools/package_core.sh`).
+
+* Every build of `main` puts the latest zip on the `pocket-build` branch.
+* **Publishing a release:** on GitHub, Releases → *Draft a new release* →
+  choose a new tag (e.g. `v0.1.0`) → *Publish release*. The workflow then
+  builds the core and attaches `pokemon-transfer-lab-pocket.zip` to that
+  release by itself. Release notes to paste: `core/pocket/RELEASE_NOTES.md`.
