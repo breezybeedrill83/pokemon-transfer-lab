@@ -71,11 +71,12 @@ module pocket_files (
     endfunction
 
     // ================================================================ staging RAM
-    logic [31:0] stage [0:2047];
     logic [10:0] sb_addr;
     logic [31:0] sb_wdata, sb_q;
     logic        sb_we;
     wire         bsel = bridge_addr[31:13] == 19'h0;
+`ifdef VERILATOR
+    logic [31:0] stage [0:2047];
     always_ff @(posedge clk_74a) begin
         if (bridge_wr && bsel) stage[bridge_addr[12:2]] <= bridge_wr_data;
         stage_rd_data <= stage[bridge_addr[12:2]];
@@ -84,6 +85,31 @@ module pocket_files (
         if (sb_we) stage[sb_addr] <= sb_wdata;
         sb_q <= stage[sb_addr];
     end
+`else
+    // two clocks, a read and write port on each: given to Quartus directly, as the
+    // template's mf_datatable is (inference refuses this shape)
+    altsyncram #(
+        .operation_mode("BIDIR_DUAL_PORT"),
+        .width_a(32), .widthad_a(11), .numwords_a(2048),
+        .width_b(32), .widthad_b(11), .numwords_b(2048),
+        .outdata_reg_a("UNREGISTERED"), .outdata_reg_b("UNREGISTERED"),
+        .address_reg_b("CLOCK1"), .indata_reg_b("CLOCK1"), .wrcontrol_wraddress_reg_b("CLOCK1"),
+        .clock_enable_input_a("BYPASS"), .clock_enable_input_b("BYPASS"),
+        .clock_enable_output_a("BYPASS"), .clock_enable_output_b("BYPASS"),
+        .outdata_aclr_a("NONE"), .outdata_aclr_b("NONE"),
+        .read_during_write_mode_port_a("NEW_DATA_NO_NBE_READ"),
+        .read_during_write_mode_port_b("NEW_DATA_NO_NBE_READ"),
+        .width_byteena_a(1), .width_byteena_b(1),
+        .power_up_uninitialized("FALSE"),
+        .intended_device_family("Cyclone V"), .lpm_type("altsyncram")
+    ) stage_ram (
+        .clock0(clk_74a), .address_a(bridge_addr[12:2]), .data_a(bridge_wr_data),
+        .wren_a(bridge_wr && bsel), .q_a(stage_rd_data),
+        .clock1(clk), .address_b(sb_addr), .data_b(sb_wdata), .wren_b(sb_we), .q_b(sb_q),
+        .aclr0(1'b0), .aclr1(1'b0), .addressstall_a(1'b0), .addressstall_b(1'b0),
+        .byteena_a(1'b1), .byteena_b(1'b1), .clocken0(1'b1), .clocken1(1'b1),
+        .clocken2(1'b1), .clocken3(1'b1), .rden_a(1'b1), .rden_b(1'b1), .eccstatus());
+`endif
 
     // ================================================================ request crossing
     // sys -> 74a: fields held still, then req_t toggles; 74a -> sys: resp, then done_t
@@ -96,7 +122,7 @@ module pocket_files (
 
     // ================================================================ APF side (clk_74a)
     logic [2:0]  req_s;
-    logic [31:0] sizes [0:15];
+    (* ramstyle = "logic" *) logic [31:0] sizes [0:15];
     logic [1:0]  a_sel, b_sel;
     logic [3:0]  scan_i;
     logic [1:0]  scan_ph;
@@ -174,7 +200,7 @@ module pocket_files (
 
     // ================================================================ SoC side
     logic [2:0]  done_s;
-    logic [31:0] sz_s [0:1][0:15];           // two-flop copies of the size table
+    (* ramstyle = "logic" *) logic [31:0] sz_s [0:1][0:15];   // two-flop copies of the size table
     logic [1:0]  a_s [0:1], b_s [0:1];
     always_ff @(posedge clk) begin
         done_s <= {done_s[1:0], done_t};
