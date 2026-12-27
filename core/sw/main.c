@@ -916,15 +916,29 @@ static uint32_t save_ids(side *p)
     if (p->kind == K_G3) { uint8_t name[8]; int g; uint32_t id; g3_trainer(p->g3, name, &g, &id); return id; }
     return 0;
 }
+static char *numstr(uint32_t v, char *b)
+{
+    char t[12]; int n = 0, k = 0;
+    do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
+    while (n) b[k++] = t[--n];
+    b[k] = 0;
+    return b;
+}
+
+static int shiny_of(side *p, const summary *o)
+{
+    if (o->bad) return 0;
+    if (!o->egg) return o->shiny;
+    if (p->kind == K_BANK || o->gen < 2) return 0;
+    if (o->gen == 2) return o->shiny;
+    uint32_t id = save_ids(p);
+    return ((id & 0xFFFF) ^ (id >> 16) ^ (o->pid >> 16) ^ (o->pid & 0xFFFF)) < 8;
+}
 static int is_shiny(side *p, int box, int slot)
 {
     summary o;
-    if (!read_summary(p, box, slot, &o) || o.bad) return 0;   /* 1 = a Pokemon there */
-    if (!o.egg) return o.shiny;
-    if (p->kind == K_BANK || o.gen < 2) return 0;
-    if (o.gen == 2) return o.shiny;
-    uint32_t id = save_ids(p);
-    return ((id & 0xFFFF) ^ (id >> 16) ^ (o.pid >> 16) ^ (o.pid & 0xFFFF)) < 8;
+    if (!read_summary(p, box, slot, &o)) return 0;            /* 1 = a Pokemon there */
+    return shiny_of(p, &o);
 }
 
 /* single (yellow cursor) or multiple (green cursor) selection, Gen 4 PC style */
@@ -959,9 +973,15 @@ static void draw_panel(side *p, int col, int focus)
         if (v.gift) { put(row, col + 3, "GIFT EGG", a); put(row, col + 15, "NEW", sel ? a : attr(C_PINK, C_PANEL)); continue; }
         const char *nm = v.egg ? "EGG" : species_name(v.species);
         putn(row, col + 3, nm, 11, a);
-        if (!v.bad && is_shiny(p, p->box, i)) {
+        summary o;
+        int got = !v.bad && read_summary(p, p->box, i, &o);
+        if (got && shiny_of(p, &o)) {
             int n = slen(nm); if (n > 11) n = 11;
             put(row, col + 3 + n, "*", sel ? a : attr(C_YELLOW, C_PANEL));
+        }
+        if (got && !v.egg && o.level > 0) {                 /* the level, at the right: L5, L51, L100 */
+            char lv[6]; lv[0] = 'L'; numstr((uint32_t)o.level, lv + 1);
+            put(row, col + 19 - slen(lv), lv, sel ? a : attr(C_LBLUE, C_PANEL));   /* a blank column before the next panel */
         }
         if (v.bad) put(row, col + 15, "BAD", attr(C_RED, C_PANEL));
         else if (v.egg) put(row, col + 15, "EGG", sel ? a : attr(C_PINK, C_PANEL));
@@ -1027,14 +1047,6 @@ static int release_one(side *s, int box, int slot)
     return r ? E_OTHER : E_OK;
 }
 
-static char *numstr(uint32_t v, char *b)
-{
-    char t[12]; int n = 0, k = 0;
-    do { t[n++] = (char)('0' + v % 10); v /= 10; } while (v);
-    while (n) b[k++] = t[--n];
-    b[k] = 0;
-    return b;
-}
 
 static int count_bits(uint32_t m) { int c = 0; while (m) { c += m & 1; m >>= 1; } return c; }
 
