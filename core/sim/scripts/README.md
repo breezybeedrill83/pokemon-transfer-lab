@@ -17,3 +17,15 @@ saves where the script's ROM paths point (`/Assets/x/common/NAME.ext` ->
 | runbox.txt | Box mode deposit, then Transfer from the Box to Diamond, save | LeafGreen, Diamond |
 
 Key letters: U D L R (pad), A B X Y, l r (shoulders), s (select), t (start).
+
+## Cartridge runs (docs/cartridge.md)
+
+Run from a folder holding `cart.sav` (a copy of a save, standing in for the cartridge's memory) and the SD folder:
+
+| Script | Cartridge | SD game |
+|---|---|---|
+| cartgb.txt | Red (MBC3) | Blue: `sd/Saves/gb/common/Blue.sav` |
+| cartgbc.txt | Crystal (MBC3 + clock) | Gold: `sd/Saves/gbc/common/Gold.sav` |
+| cartchanged.txt | Crystal, its save changed before saving: must write nothing | Gold |
+| cartgba.txt | Ruby (Macronix Flash) | Sapphire: `sd/Saves/gba/common/Sapphire.sav` |
+| cartsanyo.txt | LeafGreen (Sanyo Flash) | FireRed: `sd/Saves/gba/common/FireRed.sav` |

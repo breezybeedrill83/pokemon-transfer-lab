@@ -107,6 +107,8 @@ Gen 1 arrives with full HP. `tools/gbtool.c` and `test/run_gb_tests.py`.
 
 `lib/summary.c`: press X on a Pokemon in any panel to see its summary, on three pages (Left/Right or L/R): **Info** (nickname, species and Pokedex number, gender, shiny, level, OT name and gender, ID and secret ID, held item, nature, ability, EXP, friendship or egg cycles, ball, met level and date, origin game, language, Pokerus, fateful encounter), **Stats** (the six stats worked out with the games' formulas, nature raise/lower marked, IVs or Gen 1-2 DVs, EVs or stat experience) and **Moves** (PP now/max, PP Ups). Up/Down go to the previous/next Pokemon in the box, B goes back. Works for Gens 1-5 and the Pokemon Box bank. `tools/sumtool.c` prints the same data; `test/run_summary_tests.py` compares it with PKHeX for every boxed Pokemon in the test saves (24 saves, all identical apart from glyphs the screen font can't show). Simulated: `core/sim/scripts/runsum.txt` (Emerald and Diamond).
 
+**Cartridges (Gens 1–3, simulated only):** on the cartridge screen, SELECT uses the real cartridge in the Pocket's slot (Red/Blue/Yellow, Gold/Silver/Crystal, Ruby/Sapphire/Emerald/FireRed/LeafGreen). It is backed up first and checked again before writing (nothing is written if it changed). The cartridge is written before the SD card game, and Gen 3 Flash is rewritten only in the save slot the game isn't using. `core/rtl/cart_bus.sv` (pin timing), `core/sw/cart.c` (MBC and Flash), `core/sim/cart_model.h` (simulated cartridges). Details and results: [docs/cartridge.md](docs/cartridge.md). Not yet run on a Pocket.
+
 ## Item PC
 
 `lib/items.c` moves items between two games of one generation (Gens 2-5).

@@ -1,0 +1,13 @@
+cart gba cart.sav AXVE mx
+slot 11 0 /Assets/gba/common/Sapphire.gba
+press 35 A
+press 55 s
+shot 200
+press 205 A
+press 320 D
+press 326 D
+press 334 A
+shot 350
+press 360 t
+shot 900
+end 902

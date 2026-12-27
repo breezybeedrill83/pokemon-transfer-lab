@@ -7,6 +7,7 @@
 //   press FRAME KEYS                           KEYS: U D L R A B X Y l r s(select) t(start)
 //   shot FRAME                                 write OUTPREFIX-FRAME.ppm
 //   end FRAME                                  stop
+//   cart gb|gba SAVEFILE ...                   a cartridge in the slot (see cart_model.h)
 #include "Vlab_soc.h"
 #include "verilated.h"
 #include <cstdio>
@@ -18,6 +19,11 @@
 #include <string>
 #include <vector>
 #include <sys/stat.h>
+#include "cart_model.h"
+
+static CartModel cart;
+struct Poke { int frame; unsigned off, val; };
+static std::vector<Poke> pokes;            // cartpoke FRAME OFFSET VALUE: the save changes under the Lab
 
 static std::vector<uint32_t> work(1 << 19);    // 2 MiB
 static std::string sdroot;
@@ -126,6 +132,8 @@ int main(int argc, char **argv)
         }
         else if (k == "shot") { int fr; ss >> fr; shots.push_back(fr); }
         else if (k == "end") ss >> end_frame;
+        else if (k == "cartpoke") { int f; unsigned o, v; ss >> f >> std::hex >> o >> v; pokes.push_back({f, o, v}); }
+        else if (k == "cart") { std::string kind, f, a, b; ss >> kind >> f >> a >> b; cart.load(kind, f, a, b); }
     }
 
     Verilated::commandArgs(argc, argv);
@@ -169,8 +177,9 @@ int main(int argc, char **argv)
         top->rtc_date = (2026u << 16) | (12u << 8) | 27u;
         top->buttons = cur_keys;
 
-        top->clk = 1; top->eval();
-        top->clk = 0; top->eval();
+        top->cart_power = 1;
+        top->clk = 1; top->eval(); cart.step(top); top->eval();
+        top->clk = 0; top->eval(); cart.step(top); top->eval();
         t++;
 
         if (top->dbg_valid) { putchar(top->dbg_byte); fflush(stdout); }
@@ -192,12 +201,14 @@ int main(int argc, char **argv)
                     fprintf(o, "P6 320 288 255\n"); fwrite(frame.data(), 1, frame.size(), o); fclose(o);
                 }
                 fr++; y = 0; x = 0;
+                for (auto &pk : pokes) if (pk.frame == fr && pk.off < cart.ram.size()) { cart.ram[pk.off] = (uint8_t)pk.val; printf("[tb] cart byte %x = %x\n", pk.off, pk.val); }
                 if (press_left > 0 && --press_left == 0) cur_keys = 0;
                 if (presses.count(fr)) { cur_keys = presses[fr]; press_left = 3; }
             }
             prev_vs = top->vga_vs;
         }
     }
+    cart.save();
     printf("[tb] %d frames, %llu cycles\n", fr, (unsigned long long)t);
     delete top;
     return 0;

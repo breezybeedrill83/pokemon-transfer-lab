@@ -18,12 +18,18 @@
 //               (on the Pocket, from the data slot table APF keeps)
 //        +0x34  date (read): year << 16 | month << 8 | day (from the Pocket's clock)
 //        +0x30  debug out (write): a byte to the simulation's console
+//        +0x40  cartridge mode (write): 0 off, 1 Game Boy, 2 GBA (off between the two)
+//        +0x44  cartridge address (write)   +0x48 write data (write) / read data (read)
+//        +0x4C  cartridge command (write starts it): 1 GB read, 2 GB write,
+//               3 GBA ROM halfword read, 4 GBA save byte read, 5 GBA save byte write
+//        +0x50  cartridge status (read): bit 0 busy, 1 refused, [3:2] mode, 4 slot powered
 //
 // The file mailbox stands in for the Pocket's target commands (core_bridge_cmd).
 // The top level carries a command out on file_* and answers with file_done.
 module lab_soc #(
     parameter RAM_WORDS = 65536,              // 256 KiB
-    parameter FIRMWARE  = "firmware.hex"
+    parameter FIRMWARE  = "firmware.hex",
+    parameter CLK_MHZ   = 50
 ) (
     input  logic        clk,
     input  logic        resetn,
@@ -52,6 +58,15 @@ module lab_soc #(
     input  logic [31:0] slots_loaded,
     input  logic [31:0] file_size,
     input  logic [31:0] rtc_date,
+
+    // cartridge connector (the top level joins out/dir into the tri-state pins)
+    input  logic        cart_power,
+    output logic [7:0]  cart_b3_out, output logic cart_b3_dir, input logic [7:0] cart_b3_in,
+    output logic [7:0]  cart_b2_out, output logic cart_b2_dir, input logic [7:0] cart_b2_in,
+    output logic [7:0]  cart_b1_out, output logic cart_b1_dir, input logic [7:0] cart_b1_in,
+    output logic [3:0]  cart_b0_out,
+    output logic        cart_pin30_out, output logic cart_pin30_dir,
+    output logic        cart_pin30_release,
 
     // video, 320 x 288 visible
     input  logic        pix_ce,               // one pixel per enable
@@ -132,9 +147,27 @@ module lab_soc #(
     logic        busy;
     logic [7:0]  result;
     logic [31:0] fsize;
+    logic [1:0]  c_mode_req, c_mode;
+    logic        c_mode_we, c_start, c_busy, c_refused;
+    logic [2:0]  c_cmd;
+    logic [23:0] c_addr;
+    logic [7:0]  c_wdata;
+    logic [15:0] c_rdata;
+    cart_bus #(.CLK_MHZ(CLK_MHZ)) cart (
+        .clk, .resetn, .cart_power,
+        .mode_req(c_mode_req), .mode_we(c_mode_we), .cmd(c_cmd), .cmd_start(c_start),
+        .addr(c_addr), .wdata(c_wdata), .rdata(c_rdata), .busy(c_busy), .mode(c_mode),
+        .refused(c_refused),
+        .b3_out(cart_b3_out), .b3_dir(cart_b3_dir), .b3_in(cart_b3_in),
+        .b2_out(cart_b2_out), .b2_dir(cart_b2_dir), .b2_in(cart_b2_in),
+        .b1_out(cart_b1_out), .b1_dir(cart_b1_dir), .b1_in(cart_b1_in),
+        .b0_out(cart_b0_out), .pin30_out(cart_pin30_out), .pin30_dir(cart_pin30_dir),
+        .pin30_release(cart_pin30_release));
     always_ff @(posedge clk) begin
         io_ack     <= 1'b0;
         file_start <= 1'b0;
+        c_mode_we  <= 1'b0;
+        c_start    <= 1'b0;
         dbg_valid  <= 1'b0;
         if (!resetn) begin
             busy <= 1'b0; result <= 8'h0;
@@ -149,6 +182,8 @@ module lab_soc #(
                     8'h28: io_q <= slots_loaded;
                     8'h2C: io_q <= fsize;
                     8'h34: io_q <= rtc_date;
+                    8'h48: io_q <= {16'h0, c_rdata};
+                    8'h50: io_q <= {27'h0, cart_power, c_mode, c_refused, c_busy | c_start};
                     default: io_q <= 32'h0;
                 endcase
                 if (|mem_wstrb) case (mem_addr[7:0])
@@ -158,6 +193,10 @@ module lab_soc #(
                     8'h1C: file_len    <= mem_wdata;
                     8'h20: file_offset <= mem_wdata;
                     8'h30: begin dbg_byte <= mem_wdata[7:0]; dbg_valid <= 1'b1; end
+                    8'h40: begin c_mode_req <= mem_wdata[1:0]; c_mode_we <= 1'b1; end
+                    8'h44: c_addr  <= mem_wdata[23:0];
+                    8'h48: c_wdata <= mem_wdata[7:0];
+                    8'h4C: begin c_cmd <= mem_wdata[2:0]; c_start <= 1'b1; end
                     default: ;
                 endcase
             end

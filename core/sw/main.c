@@ -35,6 +35,7 @@
 #include "../../lib/items.h"
 #include "../../lib/evolve.h"
 #include "../../lib/summary.h"
+#include "cart.h"
 
 /* ---------------------------------------------------------------- WORK layout */
 #define SAVE_A   (WORK + 0x000000)       /* up to 512 KiB each */
@@ -47,6 +48,8 @@
 #define PATH_A   ((char *)(WORK + 0x150400))
 #define PATH_B   ((char *)(WORK + 0x150800))
 #define BKPATH   ((char *)(WORK + 0x150C00))   /* file commands take WORK addresses only */
+#define CART_OLD ((uint8_t *)(WORK + 0x160000))  /* the cartridge's save as read, 128 KiB */
+#define CART_TMP ((uint8_t *)(WORK + 0x180000))  /* read-back room, 128 KiB */
 #define CHUNK_SIZE 0x10000u
 #define SAVE_MAX   0x80000u
 
@@ -173,6 +176,8 @@ typedef struct {
     item_store items;
     int box, cur, top;
     const char *name;
+    int cart;                    /* 1: the cartridge in the Pocket's slot */
+    cart_info ci;
 } side;
 
 static side SA, SB;
@@ -221,9 +226,50 @@ static void use_bank(side *s)
     s->kind = K_BANK; s->gen = 3; s->name = "POKEMON BOX";
 }
 
+/* the cartridge in the slot; 0 if fine, else 100 + a CART_E_ code */
+static int load_cart(side *s, int save_slot, uint8_t *raw, char *path, g3_save *g3)
+{
+    memset(s, 0, sizeof *s);
+    s->save_slot = save_slot; s->raw = raw; s->path = path; s->g3 = g3; s->cart = 1;
+    int e = cart_detect(&s->ci);
+    if (!e) e = cart_read_save(&s->ci, raw);
+    cart_off();
+    if (e) return 100 + e;
+    s->size = s->ci.save_size;
+    memcpy(CART_OLD, raw, s->size);
+    /* a path of its own, so backups go to .../backup/cart/<title>.sav */
+    scpy(path, "/Saves/cart/common/");
+    int n = slen(path);
+    for (int i = 0; s->ci.title[i]; i++) path[n++] = s->ci.title[i] == '/' ? '-' : s->ci.title[i];
+    scpy(path + n, ".sav");
+    if (s->ci.gen == 3) {
+        if (g3_open(g3, raw, s->size)) return 7;
+        s->kind = K_G3; s->gen = 3; item_open_g3(&s->items, g3);
+    } else {
+        if (gb_open(&s->gb, raw, s->size) || s->gb.gen != s->ci.gen) return 7;
+        s->kind = K_GB; s->gen = s->gb.gen; if (s->gen == 2) item_open_gb(&s->items, &s->gb);
+    }
+    static char cart_name[20];
+    scpy(cart_name, "CART ");
+    scpy(cart_name + 5, game_name(s));
+    s->name = cart_name;
+    return 0;
+}
+
 /* backup (copied from the file as it is now), then the new save */
 static int write_side(side *s)
 {
+    if (s->cart) {
+        /* backup of the save as read, then the cartridge itself */
+        backup_path(s->path, BKPATH);
+        if (file_cmd(CMD_OPEN_FILE, SLOT_BACKUP, BKPATH, 1 /* create */, 0)) return 1;
+        if (file_cmd(CMD_WRITE, SLOT_BACKUP, CART_OLD, s->size, 0)) return 3;
+        if (s->kind == K_GB) gb_commit(&s->gb); else g3_commit(s->g3);
+        int e = cart_write_save(&s->ci, s->raw, CART_OLD, CART_TMP);
+        if (e) return 100 + e;
+        memcpy(CART_OLD, s->raw, s->size);
+        return 0;
+    }
     if (s->kind == K_BANK) {
         box3_seal(BANK);
         return file_cmd(CMD_WRITE, SLOT_BANK, BANK, BOX3_FILE_SIZE, 0) ? 10 : 0;
@@ -834,11 +880,19 @@ static void box_status(int mode)
     else status("READY");
 }
 
+/* the cartridge first: if it fails, the SD card's game is still unchanged,
+   so nothing that was moved is lost */
 static int save_both(side *l, side *r)
 {
+    if (r->cart) { side *t = l; l = r; r = t; }
     int e = write_side(l);
     if (!e) e = write_side(r);
     return e;
+}
+static void save_failed(int e)
+{
+    if (e >= 100) { status(cart_error(e - 100)); pause(180); return; }
+    status("SAVE FAILED"); putnum(ROWS - 1, 13, (uint32_t)e, attr(C_YELLOW, C_DBLUE)); pause(120);
 }
 
 static void run_mons(int mode, side *l, side *r)
@@ -896,7 +950,7 @@ static void run_mons(int mode, side *l, side *r)
         if (p & B_START) {
             status("SAVING...");
             int e = save_both(l, r);
-            if (e) { status("SAVE FAILED"); putnum(ROWS - 1, 13, (uint32_t)e, attr(C_YELLOW, C_DBLUE)); pause(120); }
+            if (e) save_failed(e);
             else { status("SAVED"); dirty = 0; dbg("saved\n"); }
             shown = 1;
         }
@@ -1016,7 +1070,7 @@ static int menu(void)
 }
 
 /* shows the ROM picked for slot; returns 0 to use it, 2 for the Box, 1 for back */
-static int ask_cart(int slot, const char *which, int allow_box)
+static int ask_cart(int slot, const char *which, int allow_box, int allow_cart)
 {
     int shown = -1;
     cls();
@@ -1026,6 +1080,10 @@ static int ask_cart(int slot, const char *which, int allow_box)
     put(16, 4, "TO CHANGE IT, OPEN THE POCKET MENU", attr(C_GREY, C_BG));
     put(17, 4, "AND PICK A ROM. THE LAB FINDS ITS", attr(C_GREY, C_BG));
     put(18, 4, "SAVE BY ITSELF.", attr(C_GREY, C_BG));
+    if (allow_cart) {
+        put(21, 4, "OR PRESS SELECT FOR THE GEN 1-3", attr(C_GREY, C_BG));
+        put(22, 4, "CARTRIDGE IN THE POCKET'S SLOT.", attr(C_GREY, C_BG));
+    }
     for (;;) {
         int loaded = (IO_SLOTS >> slot) & 1;
         if (loaded != shown || (IO_FRAMES & 63) == 0) {
@@ -1042,6 +1100,7 @@ static int ask_cart(int slot, const char *which, int allow_box)
         uint32_t p = pressed();
         if ((p & B_A) && loaded) return 0;
         if ((p & B_Y) && allow_box) return 2;
+        if ((p & B_SELECT) && allow_cart) return 3;
         if (p & B_B) return 1;
     }
 }
@@ -1054,18 +1113,21 @@ static const char *load_error(int e)
     case 3: return "NO SAVE FOR THAT ROM YET";
     case 4: return "THAT SAVE IS AN ODD SIZE";
     case 6: return "THAT ISN'T A GEN 1-5 SAVE";
+    case 7: return "THE CARTRIDGE'S SAVE ISN'T VALID";
     }
+    if (e >= 100) return cart_error(e - 100);
     return "COULDN'T READ THE SAVE";
 }
 
-static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *g3, const char *which, int allow_box)
+static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *g3, const char *which,
+                int allow_box, int allow_cart)
 {
     for (;;) {
-        int c = ask_cart(cart, which, allow_box);
+        int c = ask_cart(cart, which, allow_box, allow_cart);
         if (c == 1) return 1;
         if (c == 2) { use_bank(s); return 0; }
-        status("READING THE SAVE...");
-        int e = load_side(s, cart, save, raw, path, g3);
+        status(c == 3 ? "READING THE CARTRIDGE..." : "READING THE SAVE...");
+        int e = c == 3 ? load_cart(s, save, raw, path, g3) : load_side(s, cart, save, raw, path, g3);
         if (!e) return 0;
         show_error(load_error(e));
     }
@@ -1084,7 +1146,7 @@ int main(void)
         int mode = menu();
         side *l = &SA, *r = &SB;
         if (mode == M_BOX) {
-            if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "A GAME FOR THE BOX", 0)) continue;
+            if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "A GAME FOR THE BOX", 0, 1)) continue;
             if (l->gen != 3) { show_error(l->gen > 3 ? "THE GEN 4-5 BOX ISN'T BUILT YET" : "THE BOX IS FOR GEN 3 GAMES"); continue; }
             use_bank(r);
             dbg("loaded\n");
@@ -1092,8 +1154,8 @@ int main(void)
             continue;
         }
         int boxok = mode != M_PC;
-        if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "CARTRIDGE A", boxok)) continue;
-        if (pick(r, SLOT_CART_B, SLOT_SAVE_B, SAVE_B, PATH_B, G3S_B, "CARTRIDGE B", boxok && l->kind != K_BANK)) continue;
+        if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "CARTRIDGE A", boxok, 1)) continue;
+        if (pick(r, SLOT_CART_B, SLOT_SAVE_B, SAVE_B, PATH_B, G3S_B, "CARTRIDGE B", boxok && l->kind != K_BANK, !l->cart)) continue;
         if (l->kind != K_BANK && r->kind != K_BANK && seq(PATH_A, PATH_B)) { show_error("PICK TWO DIFFERENT GAMES"); continue; }
         if (mode == M_TRADE && l->gen != r->gen) { show_error("TRADES NEED ONE GENERATION"); continue; }
         if (mode == M_PC && (l->gen != r->gen || l->gen < 2)) {
