@@ -13,6 +13,10 @@ The libraries are written to run on the core's soft CPU (no heap, no libc). Ever
 
 The Gen 3 part came first; its notes follow.
 
+## On the Analogue Pocket
+
+**Test build, never yet run on a Pocket.** Download `pokemon-transfer-lab-pocket.zip` from [Releases](https://github.com/breezybeedrill83/pokemon-transfer-lab/releases) and merge its `Cores` and `Platforms` folders into the SD card's (don't replace them). Installing, using it, and what is and isn't known yet: [docs/pocket.md](docs/pocket.md).
+
 ## Files
 - `lib/g3.h`, `lib/g3.c` — the library.
 - `tools/g3tool.c` — command-line tool for testing on a computer.
