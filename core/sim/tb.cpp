@@ -44,14 +44,18 @@ static std::string wstr(uint32_t a)
 }
 
 // Carry out one file command; returns the result code (0 = ok).
+static uint32_t last_size;
+static uint32_t host_size(const std::string &h) { struct stat st; return stat(h.c_str(), &st) ? 0 : (uint32_t)st.st_size; }
 static int file_command(int cmd, int slot, uint32_t addr, uint32_t len, uint32_t off, int frame)
 {
+    last_size = 0;
     addr -= 0x10000000;
     if (cmd == 0x0190) {                      // path of a slot
         auto it = slots.find(slot);
         if (it == slots.end() || frame < it->second.from_frame) return 2;
         const std::string &p = it->second.path;
         for (size_t i = 0; i <= p.size(); i++) wwb(addr + i, i < p.size() ? p[i] : 0);
+        last_size = host_size(sdroot + p);
         return 0;
     }
     if (cmd == 0x0192) {                      // open a file into a slot
@@ -64,7 +68,8 @@ static int file_command(int cmd, int slot, uint32_t addr, uint32_t len, uint32_t
         fclose(f);
         slots[slot].path = p;
         slots[slot].from_frame = 0;
-        printf("[tb] slot %d = %s\n", slot, p.c_str());
+        last_size = host_size(host);
+        printf("[tb] slot %d = %s (%u bytes)\n", slot, p.c_str(), last_size);
         return 0;
     }
     auto it = slots.find(slot);
@@ -154,12 +159,14 @@ int main(int argc, char **argv)
             pending = 1;
         } else if (pending && --job.wait == 0) {
             top->file_result = file_command(job.cmd, job.slot, job.addr, job.len, job.off, fr);
+            top->file_size = last_size;
             top->file_done = 1;
             pending = 0;
         }
         uint32_t loaded = 0;
         for (auto &s : slots) if (fr >= s.second.from_frame && s.first < 32) loaded |= 1u << s.first;
         top->slots_loaded = loaded;
+        top->rtc_date = (2026u << 16) | (12u << 8) | 27u;
         top->buttons = cur_keys;
 
         top->clk = 1; top->eval();

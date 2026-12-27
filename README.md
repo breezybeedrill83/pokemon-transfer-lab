@@ -1,6 +1,17 @@
-# Pokémon Transfer Lab: Gen 3 build
+# Pokémon Transfer Lab
 
-The first part of the Pokémon Lab trading tool for the Analogue Pocket: a C library that reads Gen 3 saves (Ruby, Sapphire, Emerald, FireRed, LeafGreen), moves Pokémon between PC boxes of two saves, and writes valid saves back. It is written to run later on the core's soft CPU: no heap, no libc, no stdio (`lib/g3.c` compiles with `-ffreestanding -nostdlib`).
+An Analogue Pocket core styled after Pokémon Stadium 2's Pokémon Lab, for moving Pokémon and items between saves of Generations 1 to 5. Nothing about a Pokémon is edited; Pokémon only move, and between generations only the way the games' own tools allow (Time Capsule, Pal Park, Poké Transfer).
+
+| Mode | What it does |
+|---|---|
+| Trade | Two games of one generation (Gen 1-5). A Gen 3 game can trade with the Pokémon Box. |
+| Transfer | Gen 1 ↔ Gen 2 (Time Capsule rules), Gen 3 → 4 (Pal Park rules, also from the Box), Gen 4 → 5 (Poké Transfer rules). Pokémon that can't go stay and the reason is shown. |
+| PC | Items between two games of one generation, Gens 2-5: PC item storage in Gen 2-3, the bag in Gen 4-5. |
+| Box | A Gen 3 game and the Pokémon Box, with Pokémon Box's four reward Eggs in an easy-to-reach gift box. |
+
+The libraries are written to run on the core's soft CPU (no heap, no libc). Every save library and every cross-generation conversion is checked against PKHeX, built from source, on real saves (see the test sections below).
+
+The Gen 3 part came first; its notes follow.
 
 ## Files
 - `lib/g3.h`, `lib/g3.c` — the library.
@@ -55,11 +66,11 @@ A bank in the style of Pokémon Box Ruby & Sapphire, in a file of the Lab's own:
 - Tests: `python3 test/run_box_tests.py` (7 groups, all pass). In mGBA, FireRed with all four reward Eggs and banked Pokémon, and Emerald with a banked box, load, and each game's in-memory PC equals the file.
 
 ## The core (`core/`)
-- `rtl/lab_soc.sv`: PicoRV32 (rv32imc, `third_party/picorv32.v`, ISC licence), 128 KiB program RAM, a WORK memory port (2 MiB: saves and the bank; PSRAM on the Pocket), 40 × 36 text screen at 320 × 288 with a public-domain 8 × 8 font (`rtl/font8x8.hex`), buttons, frame counter, and a mailbox for the Pocket's file commands (0x0190 path of a slot, 0x0192 open, 0x0180 read, 0x0184 write).
-- `sw/`: the firmware (`main.c`, with `lib/g3.c` and `lib/box3.c`), built with clang for rv32imc: `sw/build.sh` (about 17 KB). Main menu TRADE / TRANSFER / PC / BOX (Trade and Box work); asks for Cartridge A (and B), finds each save from the ROM's path; two panels; A moves one, SELECT a whole box, L/R change box, START saves (backup first), B back.
+- `rtl/lab_soc.sv`: PicoRV32 (rv32imc, `third_party/picorv32.v`, ISC licence), 256 KiB program RAM, a WORK memory port (2 MiB: saves and the bank; PSRAM on the Pocket), 40 × 36 text screen at 320 × 288 with a public-domain 8 × 8 font (`rtl/font8x8.hex`), buttons, frame counter, and a mailbox for the Pocket's file commands (0x0190 path of a slot, 0x0192 open, 0x0180 read, 0x0184 write).
+- `sw/`: the firmware (`main.c` with all the libraries), built with clang for rv32imc: `sw/build.sh` (about 103 KB). Main menu TRADE / TRANSFER / PC / BOX, all working for Gens 1-5. It shows the ROM picked for Cartridge A or B in the Pocket's menu (A uses it, Y uses the Pokémon Box instead) and finds each save from the ROM's path; it tells the generation from the save's size and layout. Pokémon screens: two panels, A moves one, SELECT a whole box, L/R change box, Y opens the gift box and back, START saves (a backup of each save first), B back. Item screen: A moves one, X ten, Y all. The file size and the date (for met dates in transfers) come from two registers the Pocket top level will fill (`+0x2C`, `+0x34`).
 - `sim/`: Verilator test bench (`pip install verilator`; set VERILATOR_ROOT). It models the SD card as a folder and carries out the file commands. `sim/build.sh`, then `obj/Vlab_soc SDROOT SCRIPT OUTPREFIX`.
 - Data slots used: 1 the Lab file (.ptl), 2 the Box bank (the Lab's own save), 10/11 Cartridge A/B ROMs, 20/21 their saves, 30 backups (`/Saves/ptlab/common/backup/<platform>/<save>`).
-- Checked in simulation: a Box session on a copy of the LeafGreen save (deposit a box, the Swablu Egg appears, withdraw it, save: backup = original, both readers agree, the Egg has LeafGreen's trainer ID) and a Trade session FireRed ↔ LeafGreen (box moved, both saved, both backups = originals, nothing lost).
+- Checked in simulation (scripts in `sim/scripts/`): Platinum → Black 2 (one, then a box: 13 sent, 17 left for lack of room; PKHeX: checksums valid, all 14 arrivals legal, backups equal the originals), Red → Silver Time Capsule (a Gen 2 Pokémon refused), Emerald → Diamond Pal Park, item PC Platinum → HeartGold, Box mode then Box → Diamond (9 sent, 3 HM knowers stayed). Earlier: a Box session on a copy of the LeafGreen save (deposit a box, the Swablu Egg appears, withdraw it, save: backup = original, both readers agree, the Egg has LeafGreen's trainer ID) and a Trade session FireRed ↔ LeafGreen (box moved, both saved, both backups = originals, nothing lost).
 - Not done yet: the Pocket top level (APF bridge and its real target commands, PSRAM controller, video to the scaler, data.json/core.json), a Quartus build, anything on a Pocket. Firmware loaded from the .ptl file (so the Lab updates without rebuilding the FPGA) is planned.
 
 ## Repository rules

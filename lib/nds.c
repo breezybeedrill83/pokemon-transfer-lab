@@ -9,15 +9,20 @@ static void clr(uint8_t *d, uint32_t n) { while (n--) *d++ = 0; }
 
 /* ---- checksums --------------------------------------------------------- */
 
+static uint16_t crc_table[256];
+
 uint16_t nds_crc16(const uint8_t *d, uint32_t n)
 {
     uint16_t crc = 0xFFFF;
-    while (n--) {
-        int b;
-        crc ^= (uint16_t)(*d++ << 8);
-        for (b = 0; b < 8; b++)
-            crc = (crc & 0x8000) ? (uint16_t)((crc << 1) ^ 0x1021) : (uint16_t)(crc << 1);
+    if (!crc_table[1]) {                 /* built once: CRC16-CCITT, poly 0x1021 */
+        int i, b;
+        for (i = 0; i < 256; i++) {
+            uint16_t c = (uint16_t)(i << 8);
+            for (b = 0; b < 8; b++) c = (c & 0x8000) ? (uint16_t)((c << 1) ^ 0x1021) : (uint16_t)(c << 1);
+            crc_table[i] = c;
+        }
     }
+    while (n--) crc = (uint16_t)((crc << 8) ^ crc_table[((crc >> 8) ^ *d++) & 0xFF]);
     return crc;
 }
 

@@ -14,7 +14,9 @@
 #define IO_FOFF     IO(0x20)
 #define IO_FSTAT    IO(0x24)
 #define IO_SLOTS    IO(0x28)
+#define IO_FSIZE    IO(0x2C)
 #define IO_DEBUG    IO(0x30)
+#define IO_DATE     IO(0x34)
 
 #define WORK        ((uint8_t *)0x10000000)
 

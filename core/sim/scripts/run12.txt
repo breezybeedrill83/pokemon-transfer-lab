@@ -1,0 +1,22 @@
+slot 10 0 /Assets/gb/common/Red.gb
+slot 11 0 /Assets/gbc/common/Silver.gbc
+press 35 D
+press 45 A
+press 65 A
+press 85 A
+press 110 R
+press 120 l
+press 130 l
+press 140 L
+press 150 A
+shot 170
+press 180 s
+shot 200
+press 210 R
+press 220 l
+shot 235
+press 240 A
+shot 340
+press 350 t
+shot 420
+end 440

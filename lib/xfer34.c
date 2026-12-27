@@ -43,6 +43,7 @@ static int g3_plain(const uint8_t *pk3, uint8_t *out)
 }
 
 static uint16_t national3(uint16_t raw) { return raw < NAT3_COUNT ? NAT3[raw] : 0; }
+uint16_t nds_national3(uint16_t raw) { return national3(raw); }
 
 static int lang_index(int lang)
 {
@@ -268,6 +269,22 @@ int nds_pk3_to_pk4(const uint8_t *pk3, uint8_t *pk4, int year, int month, int da
 }
 
 /* ---- into a save ---- */
+
+int nds_transfer34_raw(uint8_t *pk3, nds_save *dst, int dbox, int dslot, int year, int month, int day)
+{
+    uint8_t *to = nds_box_slot(dst, dbox, dslot);
+    nds_mon_info m;
+    int r;
+    if (!to) return NDS_X_RANGE;
+    if (dst->gen != 4) return NDS_X_GEN;
+    nds_mon_decode(to, &m);
+    if (m.present) return NDS_X_OCCUPIED;
+    r = nds_pk3_to_pk4(pk3, to, year, month, day);
+    if (r != NDS_X_OK) return r;
+    zero(pk3, 80);
+    dst->dirty = 1;
+    return NDS_X_OK;
+}
 #include "xfer.h"
 
 static void g3_clear(uint8_t *pk3) { zero(pk3, 80); }

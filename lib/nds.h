@@ -107,5 +107,9 @@ int nds_transfer45_box(nds_save *src, int sbox, nds_save *dst, int dbox,
 /* ---- Gen 3 -> Gen 4, Pal Park (xfer34.c); pk3 is the 80-byte boxed form ---- */
 int nds_pk3_check(const uint8_t *pk3);
 int nds_pk3_to_pk4(const uint8_t *pk3, uint8_t *pk4, int year, int month, int day);
+/* the National Dex number of a Gen 3 internal species number */
+uint16_t nds_national3(uint16_t raw);
+/* Pal Park from a bare 80-byte Pokemon (the Box bank's); clears it if it goes */
+int nds_transfer34_raw(uint8_t *pk3, nds_save *dst, int dbox, int dslot, int year, int month, int day);
 
 #endif

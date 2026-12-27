@@ -1,7 +1,7 @@
 // lab_soc.sv - Pokemon Transfer Lab: soft CPU, memories, text video, file mailbox.
 //
 // Memory map (CPU byte addresses)
-//   0x0000_0000  RAM   128 KiB  program, data, stack (block RAM)
+//   0x0000_0000  RAM   256 KiB  program, data, stack (block RAM)
 //   0x1000_0000  WORK  2 MiB    save files and the Box bank (on the Pocket: PSRAM;
 //                               here an external port so the top level decides)
 //   0x2000_0000  VRAM  40 x 36 text cells, 16 bits each: [7:0] char, [11:8] fg, [15:12] bg
@@ -14,12 +14,15 @@
 //        +0x14  slot id      +0x18  WORK address   +0x1C  length   +0x20  file offset
 //        +0x24  status (read): bit 0 busy, [15:8] result (0 = ok)
 //        +0x28  slot loaded (read): bit n = data slot n holds a file
+//        +0x2C  file size (read): size of the file the last command named
+//               (on the Pocket, from the data slot table APF keeps)
+//        +0x34  date (read): year << 16 | month << 8 | day (from the Pocket's clock)
 //        +0x30  debug out (write): a byte to the simulation's console
 //
 // The file mailbox stands in for the Pocket's target commands (core_bridge_cmd).
 // The top level carries a command out on file_* and answers with file_done.
 module lab_soc #(
-    parameter RAM_WORDS = 32768,              // 128 KiB
+    parameter RAM_WORDS = 65536,              // 256 KiB
     parameter FIRMWARE  = "firmware.hex"
 ) (
     input  logic        clk,
@@ -47,6 +50,8 @@ module lab_soc #(
     input  logic        file_done,
     input  logic [7:0]  file_result,
     input  logic [31:0] slots_loaded,
+    input  logic [31:0] file_size,
+    input  logic [31:0] rtc_date,
 
     // video, 320 x 288 visible
     input  logic        pix_ce,               // one pixel per enable
@@ -126,6 +131,7 @@ module lab_soc #(
     logic [31:0] frames;
     logic        busy;
     logic [7:0]  result;
+    logic [31:0] fsize;
     always_ff @(posedge clk) begin
         io_ack     <= 1'b0;
         file_start <= 1'b0;
@@ -133,7 +139,7 @@ module lab_soc #(
         if (!resetn) begin
             busy <= 1'b0; result <= 8'h0;
         end else begin
-            if (file_done) begin busy <= 1'b0; result <= file_result; end
+            if (file_done) begin busy <= 1'b0; result <= file_result; fsize <= file_size; end
             if (mem_valid && sel_io && !io_ack) begin
                 io_ack <= 1'b1;
                 case (mem_addr[7:0])
@@ -141,6 +147,8 @@ module lab_soc #(
                     8'h04: io_q <= frames;
                     8'h24: io_q <= {16'h0, result, 7'h0, busy};
                     8'h28: io_q <= slots_loaded;
+                    8'h2C: io_q <= fsize;
+                    8'h34: io_q <= rtc_date;
                     default: io_q <= 32'h0;
                 endcase
                 if (|mem_wstrb) case (mem_addr[7:0])

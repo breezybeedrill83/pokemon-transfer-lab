@@ -1,0 +1,30 @@
+slot 1 0 /Assets/ptlab/common/Pokemon Transfer Lab.ptl
+slot 2 0 /Saves/ptlab/common/Pokemon Transfer Lab.sav
+slot 10 0 /Assets/gba/common/LeafGreen.gba
+slot 11 0 /Assets/nds/common/Diamond.nds
+shot 32
+press 35 U
+shot 45
+press 50 A
+press 70 A
+shot 100
+press 105 s
+shot 125
+press 135 t
+shot 190
+press 200 B
+press 212 D
+press 222 D
+shot 232
+press 236 A
+press 250 Y
+press 270 A
+shot 300
+press 305 Y
+press 315 Y
+shot 330
+press 340 s
+shot 370
+press 380 t
+shot 470
+end 480
