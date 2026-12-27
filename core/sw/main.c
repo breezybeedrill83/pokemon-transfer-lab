@@ -198,14 +198,39 @@ static const char *game_name(side *s)
 }
 
 /* reads the save of the ROM in cart_slot; 0 if fine, else a code for the screen */
+/* the Pocket's answer to the last file command, for the error box */
+static int last_answer;
+
+/* "/Saves/gb/..." <-> "/Saves/gbc/..." in place; 0 if neither */
+static int other_gb_folder(char *p)
+{
+    int n = slen(p);
+    if (p[0] == '/' && p[7] == 'g' && p[8] == 'b' && p[9] == '/') {
+        for (int i = n; i >= 9; i--) p[i + 1] = p[i];
+        p[9] = 'c';
+        return 1;
+    }
+    if (p[0] == '/' && p[7] == 'g' && p[8] == 'b' && p[9] == 'c' && p[10] == '/') {
+        for (int i = 9; i <= n; i++) p[i] = p[i + 1];
+        return 1;
+    }
+    return 0;
+}
+
 static int load_side(side *s, int cart_slot, int save_slot, uint8_t *raw, char *path, g3_save *g3)
 {
     uint32_t size;
     memset(s, 0, sizeof *s);
     s->save_slot = save_slot; s->raw = raw; s->path = path; s->g3 = g3;
-    if (file_cmd(CMD_SLOT_PATH, cart_slot, PATHBUF, 256, 0)) return 1;
-    if (save_path(PATHBUF, path)) return 2;
-    if (file_cmd(CMD_OPEN_FILE, save_slot, path, 0, 0)) return 3;
+    last_answer = file_cmd(CMD_SLOT_PATH, cart_slot, PATHBUF, 256, 0);
+    if (last_answer) { path[0] = 0; return 1; }
+    if (save_path(PATHBUF, path)) { scpy(path, PATHBUF); return 2; }
+    last_answer = file_cmd(CMD_OPEN_FILE, save_slot, path, 0, 0);
+    if (last_answer == 3 && other_gb_folder(path)) {     /* a .gb played in a GBC core: its save is in gbc */
+        last_answer = file_cmd(CMD_OPEN_FILE, save_slot, path, 0, 0);
+        if (last_answer) other_gb_folder(path);         /* report the first place */
+    }
+    if (last_answer) return 3;
     size = IO_FSIZE;
     if (size < GB_SAVE_SIZE || size > SAVE_MAX) return 4;
     if (file_cmd(CMD_READ, save_slot, raw, size, 0)) return 5;
@@ -1388,6 +1413,32 @@ static const char *load_error(int e)
     return "COULDN'T READ THE SAVE";
 }
 
+/* why a save couldn't be opened: the path tried and the Pocket's answer */
+static void show_load_error(int e, const char *path)
+{
+    static const char *const ANSWER[8] = { "OK", "CREATED", "BAD SLOT", "NOT FOUND", "REFUSED (FOLDER NOT ALLOWED)",
+                                           "FAILED", "?", "NO ANSWER" };
+    for (int r = 22; r < 34; r++) fill(r, 0, COLS, attr(C_WHITE, C_DBLUE));
+    fill(22, 0, COLS, attr(C_YELLOW, C_DBLUE));
+    put(23, 2, load_error(e), attr(C_YELLOW, C_DBLUE));
+    if (path[0]) {
+        put(25, 2, e == 2 ? "THE ROM IS AT:" : "LOOKED FOR:", attr(C_GREY, C_DBLUE));
+        int n = slen(path);
+        for (int line = 0; line < 4 && line * 38 < n; line++) {
+            char buf[40]; int k = 0;
+            for (int i = line * 38; i < n && k < 38; i++) buf[k++] = path[i];
+            buf[k] = 0;
+            put(26 + line, 1, buf, attr(C_WHITE, C_DBLUE));
+        }
+    }
+    char num[4] = { (char)('0' + (last_answer & 7)), 0 };
+    put(31, 2, "POCKET'S ANSWER:", attr(C_GREY, C_DBLUE));
+    put(31, 19, num, attr(C_YELLOW, C_DBLUE));
+    put(31, 21, ANSWER[last_answer & 7], attr(C_YELLOW, C_DBLUE));
+    put(33, 36, "A>", attr(C_YELLOW, C_DBLUE));
+    for (;;) { uint32_t p = pressed(); if (p & (B_A | B_B)) break; }
+}
+
 static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *g3, const char *which,
                 int allow_box, int allow_cart)
 {
@@ -1401,7 +1452,8 @@ static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *
         status(c == 3 ? "READING THE CARTRIDGE..." : "READING THE SAVE...");
         int e = c == 3 ? load_cart(s, save, raw, path, g3) : load_side(s, cart, save, raw, path, g3);
         if (!e) return 0;
-        show_error(load_error(e));
+        if (c != 3 && e >= 1 && e <= 3) show_load_error(e, path);
+        else show_error(load_error(e));
     }
 }
 
