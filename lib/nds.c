@@ -305,6 +305,9 @@ int nds_commit(nds_save *s)
             uint32_t off = G5_BOX0 + (uint32_t)(b - 1) * G5_BOXSTRIDE;
             g5_seal(s->raw, off, G5_BOXLEN, off + G5_BOXLEN + 2, L->table + 2u * (uint32_t)b);
         }
+        /* the bag (block 25), for the item PC */
+        if (s->game == NDS_B2W2) g5_seal(s->raw, 0x18400, 0x9EC, 0x18DEE, L->table + 0x32);
+        else g5_seal(s->raw, 0x18400, 0x9C0, 0x18DC2, L->table + 0x32);
         /* the table itself: CRC over its length, stored after it */
         {
             uint32_t chk = L->table + L->tablelen + 0xE;

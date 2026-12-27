@@ -45,6 +45,7 @@ typedef struct {
     uint8_t   phys[G3_SECTORS_SLOT];     /* sector id -> physical index in slot */
     uint8_t   storage[G3_STORAGE_SIZE];  /* assembled PC storage */
     int       dirty;                     /* storage changed since open */
+    uint32_t  touched;                   /* other sections changed (bit per id) */
 } g3_save;
 
 /* What the tool needs to know about one boxed Pokemon. */
@@ -110,6 +111,11 @@ int  g3_version_guess(const g3_save *s);
  * the way the game saves. The older slot is left as it was, as a fallback.
  * Sectors other than the PC storage are copied unchanged. */
 int  g3_commit(g3_save *s);
+
+/* the data of section id (0..4: SaveBlock2, SaveBlock1 parts) in the active
+ * slot; call g3_touch after changing it so its checksum is redone */
+uint8_t *g3_section(g3_save *s, int id);
+void     g3_touch(g3_save *s, int id);
 
 /* Checks a whole image the way the game does at boot: returns the number of
  * complete valid slots (0, 1 or 2) and the active slot in *active. */

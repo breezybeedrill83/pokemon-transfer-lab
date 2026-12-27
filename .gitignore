@@ -37,3 +37,4 @@ test/pkhex/obj/
 test/pkhex/bin/
 *.pkhex.txt
 /gbtool
+/itemtool

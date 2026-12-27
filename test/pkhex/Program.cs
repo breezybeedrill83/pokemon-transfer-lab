@@ -55,6 +55,17 @@ if (cmd == "verify") {
         if (pk is PK1 p1) { var c = p1.ConvertToPK2(); Console.WriteLine($"{b+1}:{s+1}:{Hex(c.Data[..32])}:{Hex(c.OriginalTrainerTrash)}:{Hex(c.NicknameTrash)}"); }
         else if (pk is PK2 p2) { var c = p2.ConvertToPK1(); Console.WriteLine($"{b+1}:{s+1}:{Hex(c.Data[..33])}:{Hex(c.OriginalTrainerTrash)}:{Hex(c.NicknameTrash)}"); }
     }
+} else if (cmd == "bags") {
+    // bags SAVE: each pouch (type offset capacity max) with its legal items and contents
+    var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
+    var bag = sav.Inventory;
+    var fo = typeof(InventoryPouch).GetField("Offset", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+    Console.WriteLine($"game {sav.Version}");
+    foreach (var p in bag.Pouches) {
+        Console.WriteLine($"pouch {p.Type} {fo.GetValue(p)} {p.Items.Length} {p.MaxCount}");
+        Console.WriteLine("legal " + string.Join(",", p.GetAllItems().ToArray()));
+        Console.WriteLine("have " + string.Join(",", p.Items.Where(i => i.Count > 0).Select(i => $"{i.Index}x{i.Count}")));
+    }
 } else if (cmd == "conv45") {
     // conv45 SAVE BOX SLOT: print PKHeX's PK5 (decrypted) for that Gen 4 slot
     var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));

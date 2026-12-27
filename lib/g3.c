@@ -109,12 +109,16 @@ static uint8_t *sector_ptr(g3_save *s, int slot, int id)
     return s->raw + ((uint32_t)(slot * G3_SECTORS_SLOT + s->phys[id])) * G3_SECTOR_SIZE;
 }
 
+uint8_t *g3_section(g3_save *s, int id) { return sector_ptr(s, s->slot, id); }
+void g3_touch(g3_save *s, int id) { s->touched |= 1u << id; s->dirty = 1; }
+
 int g3_open(g3_save *s, uint8_t *raw, uint32_t size)
 {
     int id;
     if (size < G3_SAVE_SIZE) return G3_ERR_SIZE;
     s->raw = raw;
     s->dirty = 0;
+    s->touched = 0;
     s->slot = pick_slot(raw, &s->counter);
     if (s->slot < 0) return G3_ERR_NO_SLOT;
     slot_ok(raw, s->slot, s->phys, 0);
@@ -264,12 +268,15 @@ int g3_commit(g3_save *s)
             cpy(to, s->storage + (uint32_t)(id - G3_STORAGE_FIRST) * G3_SECTOR_DATA, n);
             clr(to + n, G3_SECTOR_DATA - n);
             wr16(to + F_CHECKSUM, sector_sum(to, G3_SECTOR_DATA));
+        } else if (s->touched & (1u << id)) {
+            wr16(to + F_CHECKSUM, sector_sum(to, G3_SECTOR_DATA));
         }
         wr32(to + F_COUNTER, counter);
     }
     s->slot = newslot;
     s->counter = counter;
     s->dirty = 0;
+    s->touched = 0;
     return G3_OK;
 }
 

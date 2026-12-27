@@ -15,6 +15,8 @@ jobs:
         run: gcc -std=c99 -O2 -Wall -o ndstool tools/ndstool.c lib/nds.c lib/xfer45.c lib/xfer34.c lib/g3.c
       - name: GB tool
         run: gcc -std=c99 -O2 -Wall -o gbtool tools/gbtool.c lib/gb.c
+      - name: Item tool
+        run: gcc -std=c99 -O2 -Wall -o itemtool tools/itemtool.c lib/items.c lib/g3.c lib/gb.c lib/nds.c
       - name: Firmware
         run: sh core/sw/build.sh
       - name: Simulation build
