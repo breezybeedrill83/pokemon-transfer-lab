@@ -2,9 +2,14 @@
   "core": {
     "magic": "APF_VER_1",
     "metadata": {
-      "platform_ids": ["gba", "nds", "gbc", "gb", "ptlab"],
+      "platform_ids": [
+        "gba",
+        "nds",
+        "gbc",
+        "gb"
+      ],
       "shortname": "Pokemon Transfer Lab",
-      "description": "Trade, transfer and store Pokemon between Gen 1-5 saves and Gen 1-3 cartridges",
+      "description": "Trade and move Pokemon between Gen 1-5 saves and Gen 1-3 carts",
       "author": "breezybeedrill83",
       "url": "https://github.com/breezybeedrill83/pokemon-transfer-lab",
       "version": "0.1.0",

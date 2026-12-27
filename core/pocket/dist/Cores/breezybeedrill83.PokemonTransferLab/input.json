@@ -7,42 +7,42 @@
         "mappings": [
           {
             "id": 0,
-            "name": "A (menu: move, summary, release / mark)",
+            "name": "A: menu / mark",
             "key": "pad_btn_a"
           },
           {
             "id": 1,
-            "name": "B (back / stop marking)",
+            "name": "B: back",
             "key": "pad_btn_b"
           },
           {
             "id": 2,
-            "name": "X (summary)",
+            "name": "X: summary",
             "key": "pad_btn_x"
           },
           {
             "id": 3,
-            "name": "Y (one or many: yellow / green cursor)",
+            "name": "Y: one or many",
             "key": "pad_btn_y"
           },
           {
             "id": 4,
-            "name": "L (box left; gift box after box 50)",
+            "name": "L: box left",
             "key": "pad_trig_l"
           },
           {
             "id": 5,
-            "name": "R (box right)",
+            "name": "R: box right",
             "key": "pad_trig_r"
           },
           {
             "id": 6,
-            "name": "Select (whole box / mark all / cartridge)",
+            "name": "Select: whole box",
             "key": "pad_btn_select"
           },
           {
             "id": 7,
-            "name": "Start (save)",
+            "name": "Start: save",
             "key": "pad_btn_start"
           }
         ]

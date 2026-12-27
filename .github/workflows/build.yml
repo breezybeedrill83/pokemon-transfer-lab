@@ -60,7 +60,10 @@ jobs:
           grep -h -A3 "Total logic elements\|Total block memory\|Logic utilization" ap_core.fit.summary || true
           grep -h -B2 -A12 "Slow 1100mV 85C Model Setup Summary" ap_core.sta.rpt | head -40 || true
       - name: Package
-        run: sh tools/package_core.sh pokemon-transfer-lab-pocket.zip
+        run: |
+          sh tools/package_core.sh pokemon-transfer-lab-pocket.zip
+          rm -rf /tmp/chk && mkdir /tmp/chk && cd /tmp/chk && unzip -q "$GITHUB_WORKSPACE/pokemon-transfer-lab-pocket.zip"
+          python3 "$GITHUB_WORKSPACE/tools/check_core_json.py" /tmp/chk
       - uses: actions/upload-artifact@v4
         with:
           name: pokemon-transfer-lab-pocket
@@ -113,3 +116,5 @@ jobs:
           sudo apt-get install -y verilator
       - name: File engine test
         run: sh core/pocket/sim/build.sh
+      - name: Definition files within the Pocket's limits
+        run: python3 tools/check_core_json.py core/pocket/dist --no-bitstream

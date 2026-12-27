@@ -3,7 +3,7 @@
     "magic": "APF_VER_1",
     "data_slots": [
       {
-        "name": "Cartridge A (Game Boy)",
+        "name": "Cartridge A GB",
         "id": 0,
         "required": false,
         "parameters": "0x03000201",
@@ -15,7 +15,7 @@
         "address": "0x40000000"
       },
       {
-        "name": "Cartridge A (Game Boy Color)",
+        "name": "Cartridge A GBC",
         "id": 1,
         "required": false,
         "parameters": "0x02000201",
@@ -27,7 +27,7 @@
         "address": "0x40000000"
       },
       {
-        "name": "Cartridge A (GBA)",
+        "name": "Cartridge A GBA",
         "id": 2,
         "required": false,
         "parameters": "0x00000201",
@@ -39,7 +39,7 @@
         "address": "0x40000000"
       },
       {
-        "name": "Cartridge A (DS)",
+        "name": "Cartridge A DS",
         "id": 3,
         "required": false,
         "parameters": "0x01000201",
@@ -51,7 +51,7 @@
         "address": "0x40000000"
       },
       {
-        "name": "Cartridge B (Game Boy)",
+        "name": "Cartridge B GB",
         "id": 4,
         "required": false,
         "parameters": "0x03000201",
@@ -63,7 +63,7 @@
         "address": "0x40000000"
       },
       {
-        "name": "Cartridge B (Game Boy Color)",
+        "name": "Cartridge B GBC",
         "id": 5,
         "required": false,
         "parameters": "0x02000201",
@@ -75,7 +75,7 @@
         "address": "0x40000000"
       },
       {
-        "name": "Cartridge B (GBA)",
+        "name": "Cartridge B GBA",
         "id": 6,
         "required": false,
         "parameters": "0x00000201",
@@ -87,7 +87,7 @@
         "address": "0x40000000"
       },
       {
-        "name": "Cartridge B (DS)",
+        "name": "Cartridge B DS",
         "id": 7,
         "required": false,
         "parameters": "0x01000201",

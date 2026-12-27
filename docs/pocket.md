@@ -12,11 +12,12 @@ it, and treat the first runs as a test.
    * The zip's `Cores` folder holds only `breezybeedrill83.PokemonTransferLab`.
      If the SD card's `Cores` folder is *replaced* rather than merged, every
      other core is removed, BreezyDS included.
-   * `Platforms` holds `ptlab.json` plus standard `gb`, `gbc`, `gba` and `nds`
-     files. Merging is fine. Replacing the folder would remove other cores'
-     platform files.
+   * `Platforms` holds standard `gb`, `gbc`, `gba` and `nds` files. Merging
+     is fine. Replacing the folder would remove other cores' platform files.
 3. The core appears in openFPGA under **Game Boy Advance** (the first of its
    platforms) as *Pokemon Transfer Lab*.
+4. `tools/check_core_json.py` checks the definition files against Analogue's
+   limits (CI runs it). Breaking one gives \"error in core setup\" on the Pocket.
 
 ## Using it
 
@@ -47,9 +48,10 @@ it, and treat the first runs as a test.
     instead).
   * `/Saves/ptlab/common/backup/<platform>/<save>` and `backup/cart/<title>.sav`:
     the save as it was before the Lab's last write to it.
-  * If the Pocket won't create the `ptlab` folders, backups go next to the save
-    as `<save>.ptlbak`, and the Box goes to
-    `/Saves/gba/common/Pokemon Transfer Lab Box.ptb`.
+  * A core may list only 4 platforms (gba, nds, gbc, gb here), and the Pocket
+    opens files only in its platforms' folders, so `/Saves/ptlab` is probably
+    refused. Then backups go next to the save as `<save>.ptlbak`, and the Box
+    goes to `/Saves/gba/common/Pokemon Transfer Lab Box.ptb`.
   * **If no backup can be made, nothing is saved.**
 
 ## How it's built (`core/pocket/`)

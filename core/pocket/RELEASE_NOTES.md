@@ -6,7 +6,7 @@ Don't replace the folders: the zip's `Cores` holds only this core, so replacing 
 The Lab is listed under **Game Boy Advance** as *Pokemon Transfer Lab*.
 
 ### Use
-- Pocket menu → **Load Cartridge A / B** (Game Boy, Game Boy Color, GBA or DS): pick a ROM; the Lab finds its save in `/Saves` by itself.
+- Pocket menu → **Cartridge A / B** (Game Boy, Game Boy Color, GBA or DS): pick a ROM; the Lab finds its save in `/Saves` by itself.
 - **SELECT** on the cartridge screen uses the Gen 1–3 cartridge in the slot.
 - Buttons: A menu (move, summary, release), Y one/many (green cursor: A marks, Y acts on the marked ones), X summary, L/R box, SELECT whole box, START save, B back.
 - Before any save is written, the save as it was goes to `/Saves/ptlab/common/backup/` (or next to it as `.ptlbak`). If no backup can be made, nothing is written.
