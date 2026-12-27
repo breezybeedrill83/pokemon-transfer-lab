@@ -779,7 +779,7 @@ static void draw_summary(side *p, int page, const summary *o, const view *v)
     put(4, 2, o->nick, attr(C_YELLOW, C_BG));
     if (o->gender == 0) put(4, 14, "M", attr(C_LBLUE, C_BG));
     else if (o->gender == 1) put(4, 14, "F", attr(C_PINK, C_BG));
-    if (o->shiny) put(4, 17, "SHINY", attr(C_YELLOW, C_RED));
+    if (o->shiny && !o->egg) put(4, 2 + slen(o->nick), "*", attr(C_YELLOW, C_BG));
     if (!o->egg) { put(4, 30, "LV", attr(C_GREY, C_BG)); putnum(4, 33, (uint32_t)o->level, w); }
     buf[0] = '#'; buf[1] = (char)('0' + o->species / 100); buf[2] = (char)('0' + o->species / 10 % 10); buf[3] = (char)('0' + o->species % 10); buf[4] = ' '; buf[5] = 0;
     put(5, 2, buf, attr(C_GREY, C_BG));
@@ -883,6 +883,15 @@ static void run_summary(side *p)
 }
 
 /* ---------------------------------------------------------------- Pokemon screen */
+/* the summary's own rule (Gen 1-2 DVs, Gen 3-5 PID and trainer IDs); Eggs never
+   show it, as in the games */
+static int is_shiny(side *p, int box, int slot)
+{
+    summary o;
+    if (!read_summary(p, box, slot, &o) || o.egg || o.bad) return 0;   /* 1 = a Pokemon there */
+    return o.shiny;
+}
+
 static void draw_panel(side *p, int col, int focus)
 {
     uint16_t head = attr(C_WHITE, focus ? C_BLUE : C_GREY);
@@ -907,7 +916,12 @@ static void draw_panel(side *p, int col, int focus)
         put(row, col, num, a);
         if (!v.present) { put(row, col + 3, "-", a); continue; }
         if (v.gift) { put(row, col + 3, "GIFT EGG", a); put(row, col + 15, "NEW", sel ? a : attr(C_PINK, C_PANEL)); continue; }
-        putn(row, col + 3, v.egg ? "EGG" : species_name(v.species), 11, a);
+        const char *nm = v.egg ? "EGG" : species_name(v.species);
+        putn(row, col + 3, nm, 11, a);
+        if (!v.egg && !v.bad && is_shiny(p, p->box, i)) {
+            int n = slen(nm); if (n > 11) n = 11;
+            put(row, col + 3 + n, "*", sel ? a : attr(C_YELLOW, C_PANEL));
+        }
         if (v.bad) put(row, col + 15, "BAD", attr(C_RED, C_PANEL));
         else if (v.egg) put(row, col + 15, "EGG", sel ? a : attr(C_PINK, C_PANEL));
     }
