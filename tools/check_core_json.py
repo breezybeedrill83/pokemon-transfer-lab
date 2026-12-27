@@ -17,6 +17,8 @@ if c.get("magic") != "APF_VER_1": errs.append("core.json magic")
 if len(m.get("platform_ids", [])) > 4: errs.append(f"platform_ids: {len(m['platform_ids'])} (max 4)")
 for k, n in (("shortname", 31), ("description", 63), ("author", 31), ("url", 63), ("version", 31), ("date_release", 10)):
     lim(f"core.json {k}", m.get(k, ""), n)
+want = f"{m.get('author', '')}.{m.get('shortname', '')}"
+if os.path.basename(core) != want: errs.append(f"core folder '{os.path.basename(core)}' should be '{want}' (author.shortname)")
 f = c.get("framework", {})
 if f.get("target_product") != "Analogue Pocket": errs.append("target_product")
 if f.get("dock", {}).get("supported") is not True: errs.append("dock.supported must be true")
