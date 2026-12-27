@@ -229,6 +229,8 @@ module lab_soc #(
     logic [7:0]  glyph_row;
     logic [2:0]  px;
     logic        vis;
+    logic [10:0] cell_idx;
+    assign cell_idx = vc[8:3] * COLS + hc[8:3];
     always_ff @(posedge clk) begin
         if (!resetn) begin hc <= 0; vc <= 0; frames <= 0; end
         else if (pix_ce) begin
@@ -239,11 +241,7 @@ module lab_soc #(
                 if (vc == VV - 1) frames <= frames + 1;
             end else hc <= hc + 1;
             // stage 1: tcell and glyph row
-            begin
-                logic [10:0] idx;
-                idx = (vc[8:3]) * COLS + hc[8:3];
-                tcell <= idx[0] ? vram[idx[10:1]][31:16] : vram[idx[10:1]][15:0];
-            end
+            tcell <= cell_idx[0] ? vram[cell_idx[10:1]][31:16] : vram[cell_idx[10:1]][15:0];
             px        <= hc[2:0];
             vis       <= hc < HV && vc < VV;
             vga_hs    <= hc >= HV + 16 && hc < HV + 48;
@@ -251,10 +249,9 @@ module lab_soc #(
         end
     end
     assign glyph_row = font[{tcell[6:0], vc[2:0]}];
+    wire pix_on = glyph_row[px];
     always_comb begin
-        logic on;
-        on = glyph_row[px];
-        {vga_r, vga_g, vga_b} = vis ? (on ? pal[tcell[11:8]] : pal[tcell[15:12]]) : 24'h0;
+        {vga_r, vga_g, vga_b} = vis ? (pix_on ? pal[tcell[11:8]] : pal[tcell[15:12]]) : 24'h0;
         vga_de = vis;
     end
 endmodule

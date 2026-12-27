@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <sys/stat.h>
+#include <unistd.h>
 #include "cart_model.h"
 
 static CartModel cart;
@@ -64,14 +65,15 @@ static int file_command(int cmd, int slot, uint32_t addr, uint32_t len, uint32_t
         last_size = host_size(sdroot + p);
         return 0;
     }
-    if (cmd == 0x0192) {                      // open a file into a slot
+    if (cmd == 0x0192) {                      // open a file into a slot: len = flags, off = size
         std::string p = wstr(addr);
-        if (p.empty() || p[0] != '/' || p.back() == '/') { printf("[tb] open: bad path '%s'\n", p.c_str()); return 3; }
+        if (p.empty() || p[0] != '/' || p.back() == '/') { printf("[tb] open: bad path '%s'\n", p.c_str()); return 4; }
         std::string host = sdroot + p;
         FILE *f = fopen(host.c_str(), "rb");
         if (!f && (len & 1)) { mkdirs(host); f = fopen(host.c_str(), "wb"); }
-        if (!f) { printf("[tb] open %s: not found\n", p.c_str()); return 4; }
+        if (!f) { printf("[tb] open %s: not found\n", p.c_str()); return 3; }   // as the Pocket: 3
         fclose(f);
+        if (len & 2) { if (truncate(host.c_str(), off)) return 5; }          // bit 1: set the size
         slots[slot].path = p;
         slots[slot].from_frame = 0;
         last_size = host_size(host);

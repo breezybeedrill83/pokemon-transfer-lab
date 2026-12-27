@@ -140,6 +140,7 @@ static int save_path(const char *rom, char *out)
 }
 
 /* /Saves/ptlab/common/backup/<platform>/<file name> */
+enum { OPEN_EXISTING = 0, OPEN_CREATE = 1, OPEN_SET_SIZE = 2 };
 static void backup_path(const char *save, char *out)
 {
     const char *p = save + 7, *name = save + slen(save);
@@ -256,13 +257,71 @@ static int load_cart(side *s, int save_slot, uint8_t *raw, char *path, g3_save *
     return 0;
 }
 
+/* if /Saves/ptlab can't be made: next to the save, "X.sav" -> "X.ptlbak" */
+static void backup_path_beside(const side *s, char *out)
+{
+    if (s->cart) {
+        scpy(out, s->gen == 1 ? "/Saves/gb/common/" : s->gen == 2 ? "/Saves/gbc/common/" : "/Saves/gba/common/");
+        int n = slen(out);
+        const char *t = s->ci.title;
+        for (int i = 0; t[i]; i++) out[n++] = t[i] == '/' ? '-' : t[i];
+        scpy(out + n, " cart.ptlbak");
+        return;
+    }
+    scpy(out, s->path);
+    int n = slen(out);
+    while (n > 0 && out[n - 1] != '.') n--;
+    scpy(out + n, "ptlbak");
+}
+
+/* the backup file, created (or cut) to `size` bytes */
+static int open_backup(const side *s, uint32_t size)
+{
+    backup_path(s->path, BKPATH);
+    if (!file_cmd(CMD_OPEN_FILE, SLOT_BACKUP, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, size)) return 0;
+    backup_path_beside(s, BKPATH);
+    return file_cmd(CMD_OPEN_FILE, SLOT_BACKUP, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, size);
+}
+
+/* the Box bank: its own file, opened by path (no file is lost or overwritten if
+   it can't be read: Box mode is turned off instead) */
+enum { BANK_NONE, BANK_OK, BANK_DAMAGED };
+static int bank_state;
+static const char *const BANK_PATHS[2] = {
+    "/Saves/ptlab/common/Pokemon Box.ptb",
+    "/Saves/gba/common/Pokemon Transfer Lab Box.ptb",
+};
+static void open_bank(void)
+{
+    bank_state = BANK_NONE;
+    for (int i = 0; i < 2; i++) {
+        scpy(BKPATH, BANK_PATHS[i]);
+        int r = file_cmd(CMD_OPEN_FILE, SLOT_BANK, BKPATH, OPEN_EXISTING, 0);
+        if (r == 0) {
+            if (file_cmd(CMD_READ, SLOT_BANK, BANK, BOX3_FILE_SIZE, 0) || box3_check(BANK)) {
+                bank_state = BANK_DAMAGED;          /* left alone */
+                return;
+            }
+            bank_state = BANK_OK;
+            return;
+        }
+        if (r == 3) {                               /* not there: a new, empty Box */
+            if (file_cmd(CMD_OPEN_FILE, SLOT_BANK, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, BOX3_FILE_SIZE)) continue;
+            box3_init(BANK);
+            box3_seal(BANK);
+            if (file_cmd(CMD_WRITE, SLOT_BANK, BANK, BOX3_FILE_SIZE, 0)) continue;
+            bank_state = BANK_OK;
+            return;
+        }
+    }
+}
+
 /* backup (copied from the file as it is now), then the new save */
 static int write_side(side *s)
 {
     if (s->cart) {
         /* backup of the save as read, then the cartridge itself */
-        backup_path(s->path, BKPATH);
-        if (file_cmd(CMD_OPEN_FILE, SLOT_BACKUP, BKPATH, 1 /* create */, 0)) return 1;
+        if (open_backup(s, s->size)) return 1;
         if (file_cmd(CMD_WRITE, SLOT_BACKUP, CART_OLD, s->size, 0)) return 3;
         if (s->kind == K_GB) gb_commit(&s->gb); else g3_commit(s->g3);
         int e = cart_write_save(&s->ci, s->raw, CART_OLD, CART_TMP);
@@ -271,11 +330,11 @@ static int write_side(side *s)
         return 0;
     }
     if (s->kind == K_BANK) {
+        if (bank_state != BANK_OK) return 10;
         box3_seal(BANK);
         return file_cmd(CMD_WRITE, SLOT_BANK, BANK, BOX3_FILE_SIZE, 0) ? 10 : 0;
     }
-    backup_path(s->path, BKPATH);
-    if (file_cmd(CMD_OPEN_FILE, SLOT_BACKUP, BKPATH, 1 /* create */, 0)) return 1;
+    if (open_backup(s, s->size)) return 1;
     for (uint32_t off = 0; off < s->size; off += CHUNK_SIZE) {
         uint32_t n = s->size - off < CHUNK_SIZE ? s->size - off : CHUNK_SIZE;
         if (file_cmd(CMD_READ, s->save_slot, CHUNK, n, off)) return 2;
@@ -1124,7 +1183,10 @@ static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *
     for (;;) {
         int c = ask_cart(cart, which, allow_box, allow_cart);
         if (c == 1) return 1;
-        if (c == 2) { use_bank(s); return 0; }
+        if (c == 2) {
+            if (bank_state != BANK_OK) { show_error(bank_state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : "THE BOX FILE COULDN'T BE OPENED"); continue; }
+            use_bank(s); return 0;
+        }
         status(c == 3 ? "READING THE CARTRIDGE..." : "READING THE SAVE...");
         int e = c == 3 ? load_cart(s, save, raw, path, g3) : load_side(s, cart, save, raw, path, g3);
         if (!e) return 0;
@@ -1138,15 +1200,15 @@ int main(void)
 {
     dbg("lab up\n");
     /* the Box bank: the Lab's own save (slot 2), or a new one */
-    if (!(IO_SLOTS & (1u << SLOT_BANK)) ||
-        file_cmd(CMD_READ, SLOT_BANK, BANK, BOX3_FILE_SIZE, 0) || box3_check(BANK))
-        box3_init(BANK);
+    open_bank();
+    if (bank_state != BANK_OK) box3_init(BANK);     /* shown, never written */
     for (;;) {
         int mode = menu();
         side *l = &SA, *r = &SB;
         if (mode == M_BOX) {
             if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "A GAME FOR THE BOX", 0, 1)) continue;
             if (l->gen != 3) { show_error(l->gen > 3 ? "THE GEN 4-5 BOX ISN'T BUILT YET" : "THE BOX IS FOR GEN 3 GAMES"); continue; }
+            if (bank_state != BANK_OK) { show_error(bank_state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : "THE BOX FILE COULDN'T BE OPENED"); continue; }
             use_bank(r);
             dbg("loaded\n");
             run_mons(mode, l, r);

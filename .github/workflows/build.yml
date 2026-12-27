@@ -28,3 +28,51 @@ jobs:
       # The save tests need Pokemon saves, which are never stored here.
       # Put copies in test/saves and test/real and run them locally:
       #   python3 test/run_tests.py && python3 test/run_box_tests.py
+
+  # The Pocket core: firmware, Quartus (in a container), then the zip to install.
+  pocket:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld llvm zip
+      - name: Firmware
+        run: |
+          sh core/sw/build.sh
+          cp core/sw/firmware.hex core/rtl/font8x8.hex core/pocket/fpga/
+      - name: Quartus
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/build" -w /build/core/pocket/fpga raetro/quartus:21.1 \
+            quartus_sh --flow compile ap_core
+      - name: Timing and size
+        if: always()
+        run: |
+          cd core/pocket/fpga/output_files
+          grep -h -A3 "Total logic elements\|Total block memory\|Logic utilization" ap_core.fit.summary || true
+          grep -h -B2 -A12 "Slow 1100mV 85C Model Setup Summary" ap_core.sta.rpt | head -40 || true
+      - name: Package
+        run: sh tools/package_core.sh pokemon-transfer-lab-pocket.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pokemon-transfer-lab-pocket
+          path: pokemon-transfer-lab-pocket.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quartus-reports
+          path: core/pocket/fpga/output_files/*.rpt
+
+  # File engine and PSRAM controller against models of APF and the PSRAM chips
+  pocket-sim:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y verilator
+      - name: File engine test
+        run: sh core/pocket/sim/build.sh

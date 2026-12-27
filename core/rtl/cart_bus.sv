@@ -10,7 +10,7 @@
 //   bank2[7:0]  GB A8-A15     GBA AD8-AD15
 //   bank1[7:0]  GB D0-D7      GBA A16-A23, and save data D0-D7
 //   bank0[7:4]  PHI, /WR, /RD, /CS (GB: SRAM select; GBA: ROM select)
-//   pin30       GB /RES (left as input, clamp released)   GBA /CS2 (save select)
+//   pin30       GB /RES (driven high, clamp released)     GBA /CS2 (save select)
 //
 // Each bank has out / in / dir (1 = the FPGA drives). The top level joins them
 // into the template's tri-state ports. With mode 0 every pin is in the
@@ -183,7 +183,8 @@ module cart_bus #(
             b2_out = ad_val[15:8]; b2_dir = ad_drive;
             b1_out = wd;           b1_dir = gb_data_drive;
             b0_out = {phi, wr_n, rd_n, cs_n};
-            pin30_release = 1'b1;              // let the cart's pull-up take /RES high
+            // /RES driven high with the clamp released (as CartTools, verified on a Pocket)
+            pin30_out = 1'b1; pin30_dir = 1'b1; pin30_release = 1'b1;
         end else if (mode == 2'd2) begin
             b3_out = ad_val[7:0];  b3_dir = ad_drive;
             b2_out = ad_val[15:8]; b2_dir = ad_drive;

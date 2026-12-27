@@ -1,0 +1,52 @@
+{
+  "input": {
+    "magic": "APF_VER_1",
+    "controllers": [
+      {
+        "type": "default",
+        "mappings": [
+          {
+            "id": 0,
+            "name": "A (choose / move)",
+            "key": "pad_btn_a"
+          },
+          {
+            "id": 1,
+            "name": "B (back)",
+            "key": "pad_btn_b"
+          },
+          {
+            "id": 2,
+            "name": "X (summary)",
+            "key": "pad_btn_x"
+          },
+          {
+            "id": 3,
+            "name": "Y (Pokemon Box / gift box)",
+            "key": "pad_btn_y"
+          },
+          {
+            "id": 4,
+            "name": "L (box left)",
+            "key": "pad_trig_l"
+          },
+          {
+            "id": 5,
+            "name": "R (box right)",
+            "key": "pad_trig_r"
+          },
+          {
+            "id": 6,
+            "name": "Select (whole box / cartridge)",
+            "key": "pad_btn_select"
+          },
+          {
+            "id": 7,
+            "name": "Start (save)",
+            "key": "pad_btn_start"
+          }
+        ]
+      }
+    ]
+  }
+}

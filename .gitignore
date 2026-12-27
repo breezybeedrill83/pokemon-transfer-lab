@@ -39,3 +39,12 @@ test/pkhex/bin/
 /gbtool
 /itemtool
 /evotool
+core/pocket/fpga/db/
+core/pocket/fpga/incremental_db/
+core/pocket/fpga/output_files/
+core/pocket/fpga/*.hex
+core/pocket/sim/obj/
+core/pocket/sim/build.log
+*.rbf
+*.rbf_r
+pokemon-transfer-lab-pocket.zip
