@@ -1,0 +1,16 @@
+slot 10 0 /Assets/nds/common/Pokemon Black.nds
+slot 11 0 /Assets/nds/common/Pokemon Black.nds
+press 70 D
+shot 80
+press 90 A
+press 110 Y
+press 130 A
+shot 200
+press 220 s
+press 228 s
+press 236 s
+shot 330
+press 340 t
+shot 500
+shot 690
+end 700

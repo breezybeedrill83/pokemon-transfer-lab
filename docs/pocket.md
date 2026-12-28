@@ -31,7 +31,7 @@ it, and treat the first runs as a test.
 
   | Button | Does |
   |---|---|
-  | A | menu: MOVE (first, so A A moves), SUMMARY, RELEASE |
+  | A | menu: MOVE (TRADE in Trade mode; first, so A A moves), SUMMARY, RELEASE |
   | X | summary |
   | Y | one or many: the cursor turns green for many. Then A marks, SELECT marks the whole box, Y opens MOVE THEM / RELEASE THEM, B stops |
   | L / R | change box (the Pokémon Box's gift box comes after box 50) |
@@ -39,16 +39,35 @@ it, and treat the first runs as a test.
   | START | save |
   | B | back |
 
+* **Mystery Gift** (Gold, Silver, Crystal): pick game A and game B as usual. SELECT
+  takes the cartridge in the slot, or **Carrie** (Pokemon Stadium 2) if the slot
+  is empty; once A is the cartridge, SELECT for B is Carrie. A gives the gifts,
+  START saves (backups first), B leaves.
+  * Two games: as over infrared. Each gets the gift the other picks from its
+    Trainer ID (the games' own table and odds), five a day, one a day from each
+    person; both need Mystery Gift unlocked (Carrie, Goldenrod Dept. Store 5F),
+    and a gift waiting at a Pokemon Center stops it. Each also records the
+    other for the Trainer House (Crystal).
+  * Carrie: every gift in Stadium 2's table (its decorations, Tentacool Doll and
+    Pikachu Bed included, and its items), with Stadium 2's odds, decoration
+    first and an item if the decoration is owned; no Trainer ID limits, no
+    daily limit, no need to unlock. Only an item can't come while another is
+    waiting.
+  * Decorations go to the PC when the game is continued; items wait at any
+    Pokemon Center, 2F.
 * **Releasing:** it asks first, with NO chosen. Nothing is gone until you save
   (with START, after the usual backup). Eggs and waiting gifts can't be released,
   as in the games.
 * **Files the Lab makes:**
-  * The Boxes, one per generation (Gen 1, Gen 2, Gen 3): which one opens is decided by
+  * The Boxes, one per generation (Gen 1 to Gen 5): which one opens is decided by
     the game it's used with (Box mode: that game's; Trade: the same generation;
     Transfer: Gen 1 Box <-> Gen 2 game and Gen 2 Box <-> Gen 1 game through the Time
-    Capsule, Gen 3 Box -> Gen 4). Gen 1/2 Boxes: `Pokemon Box Gen 1.ptb` / `Gen 2.ptb`
+    Capsule, Gen 3 Box -> Gen 4 game and Gen 3 game -> Gen 4 Box (Pal Park), Gen 4 Box
+    -> Gen 5 game (Poke Transfer)). Gen 1/2 Boxes: `Pokemon Box Gen 1.ptb` / `Gen 2.ptb`
     in `/Saves/ptlab/common/`, or else `/Saves/gb/common/Pokemon Transfer Lab Box Gen 1.ptb`
-    and `/Saves/gbc/common/... Gen 2.ptb`. 50 boxes of 30; no rewards yet.
+    and `/Saves/gbc/common/... Gen 2.ptb`. Gen 4/5 Boxes:
+    `/Saves/nds/common/Pokemon Transfer Lab Box Gen 4.ptb` / `Gen 5.ptb` (Pokemon kept
+    byte for byte, as the games box them). 50 boxes of 30; no rewards yet.
   * `/Saves/ptlab/common/Pokemon Box.ptb`: the Gen 3 Box. It is made the first
     time if missing. A damaged one is never overwritten (Box mode is turned off
     instead).

@@ -272,6 +272,7 @@ module pocket_files (
         16'd30:  id = 16'd10;
         16'd2:   id = 16'd11;
         16'd3:   id = 16'd12;
+        16'd4:   id = 16'd13;
         default: begin id = 16'd0; id_ok = 1'b0; end
         endcase
     end

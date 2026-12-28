@@ -37,6 +37,8 @@
 #include "../../lib/summary.h"
 #include "cart.h"
 #include "../../lib/box12.h"
+#include "../../lib/box45.h"
+#include "../../lib/mgift.h"
 
 /* ---------------------------------------------------------------- WORK layout */
 #define SAVE_A   (WORK + 0x000000)       /* up to 512 KiB each */
@@ -52,12 +54,13 @@
 #define CART_OLD ((uint8_t *)(WORK + 0x160000))  /* the cartridge's save as read, 128 KiB */
 #define CART_TMP ((uint8_t *)(WORK + 0x180000))  /* read-back room, 128 KiB */
 #define GBANK    ((uint8_t *)(WORK + 0x1A0000))  /* the Gen 1 or Gen 2 Box, 96 KiB */
+#define NBANK    ((uint8_t *)(WORK + 0x1B8000))  /* the Gen 4 or Gen 5 Box, 205 KiB */
 #define CHUNK_SIZE 0x10000u
 #define SAVE_MAX   0x80000u
 
-enum { SLOT_LAB = 1, SLOT_BANK = 2, SLOT_GBANK = 3, SLOT_CART_A = 10, SLOT_CART_B = 11,
+enum { SLOT_LAB = 1, SLOT_BANK = 2, SLOT_GBANK = 3, SLOT_NBANK = 4, SLOT_CART_A = 10, SLOT_CART_B = 11,
        SLOT_SAVE_A = 20, SLOT_SAVE_B = 21, SLOT_BACKUP = 30 };
-enum { M_TRADE, M_TRANSFER, M_PC, M_BOX };
+enum { M_TRADE, M_TRANSFER, M_PC, M_BOX, M_GIFT };
 
 /* ---------------------------------------------------------------- small libc */
 void *memcpy(void *d, const void *s, unsigned n) { uint8_t *a = d; const uint8_t *b = s; while (n--) *a++ = *b++; return d; }
@@ -175,7 +178,7 @@ static const char *file_name(const char *path)
 static uint32_t today(void) { return IO_DATE; }
 
 /* ---------------------------------------------------------------- one side */
-enum { K_NONE, K_GB, K_G3, K_NDS, K_BANK, K_GBANK };   /* K_GBANK: the Gen 1 or Gen 2 Box */
+enum { K_NONE, K_GB, K_G3, K_NDS, K_BANK, K_GBANK, K_NBANK };   /* K_GBANK: the Gen 1 or Gen 2 Box; K_NBANK: Gen 4 or 5 */
 typedef struct {
     int kind, gen;
     int save_slot;
@@ -205,6 +208,7 @@ static const char *game_name(side *s)
                  default: return "BLACK2/WHITE2"; }
     case K_BANK: return "POKEMON BOX";
     case K_GBANK: return s->gen == 1 ? "GEN 1 BOX" : "GEN 2 BOX";
+    case K_NBANK: return s->gen == 4 ? "GEN 4 BOX" : "GEN 5 BOX";
     }
     return "?";
 }
@@ -379,6 +383,29 @@ static int open_gbank(int gen)
     return gbank_state;
 }
 
+/* the Gen 4 or Gen 5 Box: its own file in the nds folder, opened when it's chosen */
+static int nbank_state;
+static char nbank_path[64];
+static int open_nbank(int gen)
+{
+    nbank_state = BANK_NONE;
+    scpy(nbank_path, gen == 4 ? "/Saves/nds/common/Pokemon Transfer Lab Box Gen 4.ptb" : "/Saves/nds/common/Pokemon Transfer Lab Box Gen 5.ptb");
+    scpy(BKPATH, nbank_path);
+    int r = file_cmd(CMD_OPEN_FILE, SLOT_NBANK, BKPATH, OPEN_EXISTING, 0);
+    if (r == 0) {
+        if (file_cmd(CMD_READ, SLOT_NBANK, NBANK, BOX45_FILE_SIZE, 0) || box45_check(NBANK, gen)) return nbank_state = BANK_DAMAGED;
+        return nbank_state = BANK_OK;
+    }
+    if (r == 3) {
+        scpy(BKPATH, nbank_path);
+        if (file_cmd(CMD_OPEN_FILE, SLOT_NBANK, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, BOX45_FILE_SIZE)) return nbank_state;
+        box45_init(NBANK, gen);
+        if (file_cmd(CMD_WRITE, SLOT_NBANK, NBANK, BOX45_FILE_SIZE, 0)) return nbank_state;
+        return nbank_state = BANK_OK;
+    }
+    return nbank_state;
+}
+
 /* backup (copied from the file as it is now), then the new save */
 static int write_side(side *s)
 {
@@ -398,6 +425,13 @@ static int write_side(side *s)
         scpy(BKPATH, gbank_path);                 /* the slot may hold the other generation's file */
         if (file_cmd(CMD_OPEN_FILE, SLOT_GBANK, BKPATH, OPEN_EXISTING, 0)) return 10;
         return file_cmd(CMD_WRITE, SLOT_GBANK, GBANK, BOX12_FILE_SIZE, 0) ? 10 : 0;
+    }
+    if (s->kind == K_NBANK) {
+        if (nbank_state != BANK_OK) return 10;
+        box45_seal(NBANK);
+        scpy(BKPATH, nbank_path);
+        if (file_cmd(CMD_OPEN_FILE, SLOT_NBANK, BKPATH, OPEN_EXISTING, 0)) return 10;
+        return file_cmd(CMD_WRITE, SLOT_NBANK, NBANK, BOX45_FILE_SIZE, 0) ? 10 : 0;
     }
     if (s->kind == K_BANK) {
         if (bank_state != BANK_OK) return 10;
@@ -424,7 +458,7 @@ static int nboxes(side *s)
 {
     switch (s->kind) {
     case K_GB: return s->gb.boxes; case K_G3: return G3_BOXES;
-    case K_NDS: return s->nds.boxes; case K_BANK: return BOX3_ALL_BOXES; case K_GBANK: return BOX12_BOXES;
+    case K_NDS: return s->nds.boxes; case K_BANK: return BOX3_ALL_BOXES; case K_GBANK: return BOX12_BOXES; case K_NBANK: return BOX45_BOXES;
     }
     return 1;
 }
@@ -451,6 +485,9 @@ static void look(side *s, int box, int slot, view *v)
         if (box == BOX3_GIFT_BOX && BANK[BOX3_GIFTTAG_OFF + slot]) v->gift = 1;
     } else if (s->kind == K_NDS) {
         nds_mon_info m; nds_box_info(&s->nds, box, slot, &m);
+        v->present = m.present; v->egg = m.egg; v->bad = !m.valid; v->species = m.egg ? 0 : m.species;
+    } else if (s->kind == K_NBANK) {
+        nds_mon_info m; box45_info(NBANK, box, slot, &m);
         v->present = m.present; v->egg = m.egg; v->bad = !m.valid; v->species = m.egg ? 0 : m.species;
     } else if (s->kind == K_GBANK) {
         gb_mon m;
@@ -540,6 +577,43 @@ static int move_gbank(side *src, side *dst)
     return E_OK;
 }
 
+/* into or out of the Gen 4-5 Box: byte for byte within its generation; Pal Park
+   (a Gen 3 game into the Gen 4 Box) and Poke Transfer (the Gen 4 Box to a Gen 5
+   game) with the games' rules */
+static int move_nbank(side *src, side *dst)
+{
+    uint32_t d = today();
+    int y = (int)(d >> 16), mo = (int)((d >> 8) & 0xFF), dy = (int)(d & 0xFF);
+    if (src->kind == K_NBANK && dst->kind == K_NBANK) return E_WAY;
+    if (src->kind == K_NBANK) {                                     /* withdraw */
+        if (dst->kind != K_NDS) return E_WAY;
+        int k = first_free(dst, dst->box);
+        if (k < 0) return E_FULL;
+        int r;
+        if (src->gen == dst->gen) {
+            r = box45_withdraw(NBANK, src->box, src->cur, &dst->nds, dst->box, k);
+            if (r) return r == BOX45_ERR_BAD ? E_SPECIES : r == BOX45_ERR_FULL ? E_FULL : E_OTHER;
+        } else {
+            r = box45_poketransfer(NBANK, src->box, src->cur, &dst->nds, dst->box, k, y, mo, dy);
+            if (r) return from_x(r);
+        }
+        last_box = dst->box; last_slot = k;
+        return E_OK;
+    }
+    int k = box45_first_free(NBANK, dst->box);                     /* deposit */
+    if (k < 0) return E_FULL;
+    if (src->kind == K_NDS) {
+        int r = box45_deposit(NBANK, dst->box, k, &src->nds, src->box, src->cur);
+        if (r) return r == BOX45_ERR_BAD ? E_BAD : E_OTHER;
+    } else if (src->kind == K_G3) {
+        int r = box45_palpark(NBANK, dst->box, k, g3_box_slot(src->g3, src->box, src->cur), y, mo, dy);
+        if (r) return from_x(r);
+        g3_release(src->g3, src->box, src->cur);
+    } else return E_WAY;
+    last_box = dst->box; last_slot = k;
+    return E_OK;
+}
+
 static int move_one(int mode, side *src, side *dst)
 {
     uint32_t d = today();
@@ -549,6 +623,7 @@ static int move_one(int mode, side *src, side *dst)
     if (!v.present) return E_EMPTY;
     if (!can_go(mode, src, dst)) return E_WAY;
     if (src->kind == K_GBANK || dst->kind == K_GBANK) return move_gbank(src, dst);
+    if (src->kind == K_NBANK || dst->kind == K_NBANK) return move_nbank(src, dst);
     if (src->gen != dst->gen) {                       /* Transfer */
         if (src->kind == K_GB) {
             int r = from_x(gb_transfer(&src->gb, src->box, src->cur, &dst->gb, dst->box));
@@ -638,9 +713,11 @@ static void nickname(side *s, int box, int slot)
     } else if (s->kind == K_G3) {
         uint8_t *pk = g3_box_slot(s->g3, box, slot);
         nds_text3(pk + 8, 10, pk[0x12], nick);
-    } else if (s->kind == K_NDS) {
+    } else if (s->kind == K_NDS || s->kind == K_NBANK) {
         uint8_t p[NDS_PK_SIZE];
-        nds_decrypt(nds_box_slot(&s->nds, box, slot), p);
+        const uint8_t *pk = s->kind == K_NDS ? nds_box_slot(&s->nds, box, slot) : box45_slot(NBANK, box, slot);
+        if (!pk) { scpy(nick, "?"); return; }
+        nds_decrypt(pk, p);
         if (s->gen == 4) nds_text4(p + 0x48, 22, nick); else nds_text5(p + 0x48, 22, nick);
     }
     if (!nick[0]) scpy(nick, "?");
@@ -804,7 +881,7 @@ static void after_trade(int mode, side *src, side *dst, side *l, side *rr, int f
 {
     evo_result r;
     int box = last_box, slot = last_slot, ok = 0;
-    if (src->kind == K_BANK || dst->kind == K_BANK || src->kind == K_GBANK || dst->kind == K_GBANK) return;
+    if (src->kind >= K_BANK || dst->kind >= K_BANK) return;          /* a Box: no trade */
     if (src->gen != dst->gen && !(src->kind == K_GB && dst->kind == K_GB)) return;   /* Pal Park, Poke Transfer */
     nickname(dst, box, slot);
     if (dst->kind == K_GB) ok = evo_gb(&dst->gb, box, slot, src->gen != dst->gen, &r);
@@ -879,6 +956,7 @@ static int read_summary(side *p, int box, int slot, summary *o)
     if (p->kind == K_GB) return summary_gb(&p->gb, box, slot, o);
     if (p->kind == K_NDS) return summary_nds(nds_box_slot(&p->nds, box, slot), p->gen, o);
     if (p->kind == K_BANK) return summary_g3(box3_slot(BANK, box, slot), 0, o);
+    if (p->kind == K_NBANK) { const uint8_t *pk = box45_slot(NBANK, box, slot); if (!pk) { memset(o, 0, sizeof *o); return 0; } return summary_nds(pk, p->gen, o); }
     if (p->kind == K_GBANK) { gb_mon m; if (!box12_get(GBANK, box, slot, &m)) { memset(o, 0, sizeof *o); return 0; } return summary_gb_mon(p->gen, &m, o); }
     {
         int form = p->g3->game == G3_E ? 3 : p->g3->game == G3_FRLG ? (lower_has(p->path, "leaf") ? 2 : 1) : 0;
@@ -1048,7 +1126,7 @@ static int shiny_of(side *p, const summary *o)
 {
     if (o->bad) return 0;
     if (!o->egg) return o->shiny;
-    if (p->kind == K_BANK || o->gen < 2) return 0;
+    if (p->kind == K_BANK || p->kind == K_NBANK || o->gen < 2) return 0;      /* a Box has no trainer to hatch it */
     if (o->gen == 2) return o->shiny;
     uint32_t id = save_ids(p);
     return ((id & 0xFFFF) ^ (id >> 16) ^ (o->pid >> 16) ^ (o->pid & 0xFFFF)) < 8;
@@ -1132,10 +1210,10 @@ static void show_error_wait(const char *what)
     for (;;) { uint32_t p = pressed(); if (p & (B_A | B_B)) break; }
 }
 
-static int gbank_in_use;              /* this session's Box is the Gen 1-2 one */
+static int gbank_in_use;              /* this session's Box: 1 the Gen 1-2 one, 2 the Gen 4-5 one */
 static void box_status(int mode)
 {
-    if (mode == M_BOX) { status("DEPOSITED:"); putnum(ROWS - 1, 12, gbank_in_use ? box12_deposits(GBANK) : box3_deposits(BANK), attr(C_YELLOW, C_DBLUE)); }
+    if (mode == M_BOX) { status("DEPOSITED:"); putnum(ROWS - 1, 12, gbank_in_use == 2 ? box45_deposits(NBANK) : gbank_in_use ? box12_deposits(GBANK) : box3_deposits(BANK), attr(C_YELLOW, C_DBLUE)); }
     else status("READY");
 }
 
@@ -1169,6 +1247,7 @@ static int release_one(side *s, int box, int slot)
     case K_G3:   r = g3_release(s->g3, box, slot); break;
     case K_NDS:  r = nds_release(&s->nds, box, slot); break;
     case K_GBANK: r = box12_clear(GBANK, box, slot); break;
+    case K_NBANK: r = box45_clear(NBANK, box, slot); break;
     default:     r = box3_release(BANK, box, slot); break;
     }
     return r ? E_OTHER : E_OK;
@@ -1193,18 +1272,19 @@ static int release_marked(side *s, uint32_t mk, int *kept)
    at a time through move_one (so every rule and trade evolution applies) */
 static int move_marked(int mode, side *src, side *dst, uint32_t mk, int *kept, side *l, side *rr, int focus)
 {
-    int moved = 0, home = dst->box, cur = src->cur, gone = 0, nb = nboxes(dst);
+    int moved = 0, home = dst->box, cur = src->cur, gone = 0, nb = nboxes(dst), full = 0;
     *kept = 0;
     if (!can_go(mode, src, dst)) return -1;
     for (int i = 0; i < nslots(src); i++) {
         if (!((mk >> i) & 1)) continue;
         int at = src->kind == K_GB ? i - gone : i;        /* a Gen 1-2 box closes up */
         int box = -1;
-        for (int b = 0; b < nb; b++) {
+        for (int b = full; b < nb; b++) {            /* boxes before 'full' are known to be full */
             int bx = (home + b) % nb;
-            if (src == dst && bx == src->box) continue;
-            if (dst->kind == K_BANK && bx == BOX3_GIFT_BOX) continue;
+            if (src == dst && bx == src->box) { if (b == full) full++; continue; }
+            if (dst->kind == K_BANK && bx == BOX3_GIFT_BOX) { if (b == full) full++; continue; }
             if (dst->kind == K_GB ? gb_box_count(&dst->gb, bx) < GB_BOX_SLOTS : first_free(dst, bx) >= 0) { box = bx; break; }
+            if (b == full) full++;
         }
         if (box < 0) { (*kept)++; continue; }
         src->cur = at; dst->box = box;
@@ -1331,7 +1411,7 @@ static void run_mons(int mode, side *l, side *r)
             uint32_t left = 0;
             int trade = f->kind != K_BANK && o->kind != K_BANK && (f->gen == o->gen || (f->kind == K_GB && o->kind == K_GB));
             int n;
-            if (f->kind == K_GBANK || o->kind == K_GBANK) {       /* one at a time, every rule */
+            if (f->kind == K_GBANK || o->kind == K_GBANK || f->kind == K_NBANK || o->kind == K_NBANK) {   /* one at a time, every rule */
                 uint32_t all = 0; int kept = 0;
                 for (int i = 0; i < nslots(f); i++) { view v; look(f, f->box, i, &v); if (v.present) all |= 1u << i; }
                 n = move_marked(mode, f, o, all, &kept, l, r, focus);
@@ -1442,37 +1522,141 @@ static void run_items(side *l, side *r)
     }
 }
 
+/* ---------------------------------------------------------------- Mystery Gift */
+static void gift_panel(side *s, int col, int carrie)
+{
+    uint16_t head = attr(C_WHITE, C_BLUE), w = attr(C_WHITE, C_BG), g = attr(C_GREY, C_BG), y = attr(C_YELLOW, C_BG);
+    fill(3, col, 20, head);
+    put(3, col + 1, carrie ? "CARRIE" : s->cart ? "CARTRIDGE" : s->name, head);
+    if (carrie) {
+        put(5, col + 1, "POKEMON STADIUM 2", w);
+        put(7, col + 1, "EVERY GIFT IN HER", g);
+        put(8, col + 1, "TABLE, NO LIMITS", g);
+        return;
+    }
+    char nm[12]; gb_text(s->raw + 0x200B, 11, nm);
+    put(5, col + 1, s->cart ? s->name : "", g);
+    put(6, col + 1, "TRAINER", g); put(6, col + 9, nm, w);
+    mg_state st; mg_state_of(&s->gb, &st);
+    if (!st.unlocked) { put(8, col + 1, "NOT UNLOCKED YET", y); put(9, col + 1, "(CARRIE, GOLDENROD", g); put(10, col + 1, "DEPT. STORE 5F)", g); return; }
+    put(8, col + 1, "GIFTS TODAY", g); putnum(8, col + 13, (uint32_t)st.today, w); put(8, col + 15, "/5", g);
+    put(9, col + 1, "DECORATIONS", g); putnum(9, col + 13, (uint32_t)st.decos, w);
+    put(11, col + 1, "WAITING AT THE", g);
+    put(12, col + 1, "POKEMON CENTER:", g);
+    putn(13, col + 1, st.waiting ? item_name(&s->items, st.waiting) : "NOTHING", 19, st.waiting ? y : w);
+}
+
+static const char *gift_refusal(int c)
+{
+    switch (c) {
+    case MG_FIVE: return "ALREADY 5 GIFTS TODAY";
+    case MG_ONCE: return "ALREADY ONE FROM THEM TODAY";
+    case MG_WAITING: return "PICK UP THE WAITING GIFT FIRST";
+    case MG_FRIEND: return "THE OTHER HAS A GIFT WAITING";
+    }
+    return "NOTHING";
+}
+
+/* one line per side: what it got */
+static void gift_line(int row, const char *ab, side *s, const mg_result *g)
+{
+    char t[40];
+    fill(row, 0, COLS, attr(C_WHITE, C_DBLUE)); fill(row + 1, 0, COLS, attr(C_WHITE, C_DBLUE));
+    put(row, 2, join(t, ab, s->cart ? "CARTRIDGE" : s->name, 0), attr(C_YELLOW, C_DBLUE));
+    if (g->code) { put(row + 1, 4, gift_refusal(g->code), attr(C_GREY, C_DBLUE)); return; }
+    if (g->deco) join(t, mg_deco_name(g->id), " SENT HOME", 0);
+    else join(t, item_name(&s->items, g->id), g->owned_already ? " (HAD THE DECORATION)" : "", 0);
+    put(row + 1, 4, t, attr(C_WHITE, C_DBLUE));
+}
+
+static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
+{
+    int dirty = 0, shown = 0, saved = 0;
+    side *game = carrie_l ? r : l;
+    for (;;) {
+        if (!shown) {
+            cls();
+            title_bar("MYSTERY GIFT");
+            gift_panel(l, 0, carrie_l);
+            gift_panel(r, 20, carrie_r);
+            fill(34, 0, COLS, attr(C_GREY, C_BG));
+            put(34, 1, "A GIFT  START SAVE  B BACK", attr(C_GREY, C_BG));
+            status(saved ? "SAVED" : dirty ? "NOT SAVED YET" : "READY");
+            shown = 1; saved = 0;
+        }
+        uint32_t p = pressed();
+        if (p & B_A) {
+            mg_result a, b;
+            uint32_t sd = seed() ^ (IO_FRAMES << 7);
+            int e = 0;
+            if (carrie_l || carrie_r) mg_carrie(&game->gb, sd, carrie_l ? &b : &a);
+            else e = mg_exchange(&l->gb, &r->gb, sd, &a, &b);
+            cls();
+            title_bar("MYSTERY GIFT");
+            gift_panel(l, 0, carrie_l);
+            gift_panel(r, 20, carrie_r);
+            for (int k = 26; k < 34; k++) fill(k, 0, COLS, attr(C_WHITE, C_DBLUE));
+            fill(26, 0, COLS, attr(C_YELLOW, C_DBLUE));
+            if (e == MG_LOCKED) put(28, 2, "BOTH NEED MYSTERY GIFT UNLOCKED", attr(C_WHITE, C_DBLUE));
+            else {
+                put(27, 2, carrie_l || carrie_r ? "A GIFT FROM CARRIE!" : "GIFTS EXCHANGED!", attr(C_YELLOW, C_DBLUE));
+                if (!carrie_l) gift_line(28, "A: ", l, &a);
+                if (!carrie_r) gift_line(carrie_l ? 28 : 31, "B: ", r, &b);
+                if ((carrie_l || carrie_r) ? (carrie_l ? b.code : a.code) == MG_OK : (a.code == MG_OK || b.code == MG_OK)) dirty = 1;
+            }
+            fill(34, 0, COLS, attr(C_GREY, C_BG));
+            put(34, 1, "A GIFT  START SAVE  B BACK", attr(C_GREY, C_BG));
+            status(dirty ? "START TO SAVE" : "READY");
+            continue;
+        }
+        if (p & B_START) {
+            status("SAVING...");
+            int e = carrie_l || carrie_r ? write_side(game) : save_both(l, r);
+            if (e) save_failed(e); else { dirty = 0; saved = 1; dbg("saved\n"); }
+            shown = 0;
+        }
+        if (p & B_B) {
+            if (dirty) { status("NOT SAVED: B AGAIN TO LEAVE"); dirty = 0; continue; }
+            return;
+        }
+    }
+}
+
 /* ---------------------------------------------------------------- menus */
 static int menu(void)
 {
-    static const char *const items[4] = { "TRADE", "TRANSFER", "PC", "BOX" };
-    static const char *const help[4] = {
+    static const char *const items[5] = { "TRADE", "TRANSFER", "PC", "BOX", "MYSTERY GIFT" };
+    static const char *const help[5] = {
         "TWO GAMES OF ONE GENERATION", "GEN 1-2, GEN 3 TO 4, GEN 4 TO 5",
-        "ITEMS BETWEEN TWO GAMES", "A GEN 3 GAME AND THE POKEMON BOX" };
+        "ITEMS BETWEEN TWO GAMES", "A GAME AND ITS GENERATION'S BOX",
+        "GOLD/SILVER/CRYSTAL, OR CARRIE" };
     static int cur = 0;
     for (;;) {
         cls();
         title_bar(0);
         put(6, 12, "SELECT A MODE", attr(C_YELLOW, C_BG));
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_BG);
             fill(10 + i * 3, 12, 16, a);
             put(10 + i * 3, 14, items[i], a);
             if (i == M_BOX && gifts_waiting()) put(10 + i * 3, 21, "GIFT!", i == cur ? attr(C_RED, C_YELLOW) : attr(C_PINK, C_BG));
         }
-        put(24, 20 - slen(help[cur]) / 2, help[cur], attr(C_LBLUE, C_BG));
-        put(28, 6, "GENERATIONS 1 TO 5", attr(C_GREY, C_BG));
+        put(26, 20 - slen(help[cur]) / 2, help[cur], attr(C_LBLUE, C_BG));
+        put(29, 6, "GENERATIONS 1 TO 5", attr(C_GREY, C_BG));
         status("UP/DOWN CHOOSE   A START");
         for (;;) {
             uint32_t p = pressed();
-            if (p & B_UP) { cur = (cur + 3) % 4; break; }
-            if (p & B_DOWN) { cur = (cur + 1) % 4; break; }
+            if (p & B_UP) { cur = (cur + 4) % 5; break; }
+            if (p & B_DOWN) { cur = (cur + 1) % 5; break; }
             if (p & B_A) return cur;
         }
     }
 }
 
 /* shows the ROM picked for slot; returns 0 to use it, 2 for the Box, 1 for back */
+/* Mystery Gift's SELECT: 1 the cartridge, or Carrie if the slot is empty;
+   2 Carrie (the cartridge is taken); 3 the cartridge only (Carrie is taken) */
+static int mg_select;
 static int ask_cart(int slot, const char *which, int allow_box, int allow_cart)
 {
     int shown = -1;
@@ -1483,8 +1667,15 @@ static int ask_cart(int slot, const char *which, int allow_box, int allow_cart)
     put(16, 4, "TO CHANGE IT, OPEN THE POCKET MENU", attr(C_GREY, C_BG));
     put(17, 4, "AND PICK A ROM. THE LAB FINDS ITS", attr(C_GREY, C_BG));
     put(18, 4, "SAVE BY ITSELF.", attr(C_GREY, C_BG));
-    if (allow_cart) {
-        put(21, 4, "OR PRESS SELECT FOR THE GEN 1-3", attr(C_GREY, C_BG));
+    if (mg_select == 1) {
+        put(21, 4, "OR PRESS SELECT FOR THE CARTRIDGE", attr(C_GREY, C_BG));
+        put(22, 4, "IN THE SLOT, OR FOR CARRIE (POKEMON", attr(C_GREY, C_BG));
+        put(23, 4, "STADIUM 2) IF THE SLOT IS EMPTY.", attr(C_GREY, C_BG));
+    } else if (mg_select == 2) {
+        put(21, 4, "OR PRESS SELECT FOR CARRIE", attr(C_GREY, C_BG));
+        put(22, 4, "(POKEMON STADIUM 2).", attr(C_GREY, C_BG));
+    } else if (allow_cart) {
+        put(21, 4, mg_select == 3 ? "OR PRESS SELECT FOR THE GEN 2" : "OR PRESS SELECT FOR THE GEN 1-3", attr(C_GREY, C_BG));
         put(22, 4, "CARTRIDGE IN THE POCKET'S SLOT.", attr(C_GREY, C_BG));
     }
     for (;;) {
@@ -1503,7 +1694,7 @@ static int ask_cart(int slot, const char *which, int allow_box, int allow_cart)
         uint32_t p = pressed();
         if ((p & B_A) && loaded) return 0;
         if ((p & B_Y) && allow_box) return 2;
-        if ((p & B_SELECT) && allow_cart) return 3;
+        if ((p & B_SELECT) && (allow_cart || mg_select == 2)) return 3;
         if (p & B_B) return 1;
     }
 }
@@ -1604,9 +1795,11 @@ static int pick(side *s, int cart, int save, uint8_t *raw, char *path, g3_save *
         int c = ask_cart(cart, which, allow_box, allow_cart);
         if (c == 1) return 1;
         if (c == 2) { use_bank(s); return 0; }    /* which Box is decided by the other game */
+        if (c == 3 && mg_select == 2) return 4;  /* Carrie */
         status(c == 3 ? "READING THE CARTRIDGE..." : "READING THE SAVE...");
         int e = c == 3 ? load_cart(s, save, raw, path, g3) : load_side(s, cart, save, raw, path, g3);
         if (!e) return 0;
+        if (c == 3 && mg_select == 1 && e == 100 + CART_E_EMPTY) return 4;   /* no cartridge: Carrie */
         if (c != 3 && e >= 1 && e <= 3) show_load_error(e, path);
         else show_error(load_error(e));
     }
@@ -1626,7 +1819,15 @@ static const char *box_fail_text(void)
 /* the Box side made the Box of a generation (1-3); a reason if it can't be */
 static const char *box_for(side *b, int gen)
 {
-    if (gen >= 4) return "THE GEN 4-5 BOX ISN'T BUILT YET";
+    if (gen >= 4) {
+        status("OPENING THE BOX...");
+        if (open_nbank(gen) != BANK_OK)
+            return nbank_state == BANK_DAMAGED ? "THAT BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
+        memset(b, 0, sizeof *b);
+        b->kind = K_NBANK; b->gen = gen; b->name = gen == 4 ? "GEN 4 BOX" : "GEN 5 BOX";
+        gbank_in_use = 2;
+        return 0;
+    }
     if (gen == 3) {
         gbank_in_use = 0;
         if (bank_state != BANK_OK) return bank_state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
@@ -1659,13 +1860,30 @@ int main(void)
             run_mons(mode, l, r);
             continue;
         }
+        if (mode == M_GIFT) {
+            int cl = 0, cr = 0, e;
+            mg_select = 1;
+            e = pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "GAME A", 0, 1);
+            if (e == 1) { mg_select = 0; continue; }
+            if (e == 4) { cl = 1; memset(l, 0, sizeof *l); l->name = "CARRIE"; l->gen = 2; }
+            mg_select = cl ? 3 : l->cart ? 2 : 1;
+            e = pick(r, SLOT_CART_B, SLOT_SAVE_B, SAVE_B, PATH_B, G3S_B, "GAME B", 0, !l->cart);
+            mg_select = 0;
+            if (e == 1) continue;
+            if (e == 4) { if (cl) { show_error("CARRIE NEEDS A GAME TO GIFT"); continue; } cr = 1; memset(r, 0, sizeof *r); r->name = "CARRIE"; r->gen = 2; }
+            if ((!cl && (l->kind != K_GB || l->gen != 2)) || (!cr && (r->kind != K_GB || r->gen != 2))) { show_error("MYSTERY GIFT IS GOLD/SILVER/CRYSTAL"); continue; }
+            if (!cl && !cr && !l->cart && !r->cart && seq(PATH_A, PATH_B)) { show_error("PICK TWO DIFFERENT GAMES"); continue; }
+            dbg("loaded\n");
+            run_gift(l, r, cl, cr);
+            continue;
+        }
         int boxok = mode != M_PC;
         if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "CARTRIDGE A", boxok, 1)) continue;
         if (pick(r, SLOT_CART_B, SLOT_SAVE_B, SAVE_B, PATH_B, G3S_B, "CARTRIDGE B", boxok && l->kind != K_BANK, !l->cart)) continue;
         if (l->kind == K_BANK || r->kind == K_BANK) {             /* which Box: the other game's generation */
             side *b = l->kind == K_BANK ? l : r, *g = l->kind == K_BANK ? r : l;
             int want = g->gen;
-            if (mode == M_TRANSFER) want = g->gen == 4 ? 3 : g->gen == 2 ? 1 : g->gen == 1 ? 2 : 0;
+            if (mode == M_TRANSFER) want = g->gen == 5 ? 4 : g->gen == 4 ? 3 : g->gen == 3 ? 4 : g->gen == 2 ? 1 : 2;
             const char *why = want ? box_for(b, want) : "THAT TRANSFER HAS NO BOX";
             if (why) { show_error_wait(why); continue; }
         } else gbank_in_use = 0;
