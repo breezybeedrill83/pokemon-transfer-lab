@@ -1523,11 +1523,22 @@ static void run_items(side *l, side *r)
 }
 
 /* ---------------------------------------------------------------- Mystery Gift */
+static int p2_watts = 100;              /* Pikachu 2's dial */
 static void gift_panel(side *s, int col, int carrie)
 {
     uint16_t head = attr(C_WHITE, C_BLUE), w = attr(C_WHITE, C_BG), g = attr(C_GREY, C_BG), y = attr(C_YELLOW, C_BG);
     fill(3, col, 20, head);
-    put(3, col + 1, carrie ? "CARRIE" : s->cart ? "CARTRIDGE" : s->name, head);
+    put(3, col + 1, carrie == 2 ? "PIKACHU 2 GS" : carrie ? "CARRIE" : s->cart ? "CARTRIDGE" : s->name, head);
+    if (carrie == 2) {
+        put(5, col + 1, "POKEMON PIKACHU 2", w);
+        put(7, col + 1, "WATTS TO SEND", g);
+        fill(8, col + 1, 6, y); putnum(8, col + 2, (uint32_t)p2_watts, y);
+        put(10, col + 1, "BUYS", g);
+        fill(11, col + 1, 19, w);
+        putn(11, col + 1, item_name(col ? &SA.items : &SB.items, mg_pikachu2_item(p2_watts)), 19, w);   /* the game is the other panel */
+        put(13, col + 1, "UP/DOWN 1  L/R 100", g);
+        return;
+    }
     if (carrie) {
         put(5, col + 1, "POKEMON STADIUM 2", w);
         put(7, col + 1, "EVERY GIFT IN HER", g);
@@ -1569,6 +1580,14 @@ static void gift_line(int row, const char *ab, side *s, const mg_result *g)
     put(row + 1, 4, t, attr(C_WHITE, C_DBLUE));
 }
 
+/* SELECT with no cartridge to take: which partner (1 Carrie, 2 Pikachu 2; 0 back) */
+static int gift_partner(void)
+{
+    static const char *const P[2] = { "CARRIE (STADIUM 2)", "PIKACHU 2 GS" };
+    int c = menu_box("GIFT PARTNER", P, 2);
+    return c < 0 ? 0 : c + 1;
+}
+
 static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
 {
     int dirty = 0, shown = 0, saved = 0;
@@ -1585,11 +1604,22 @@ static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
             shown = 1; saved = 0;
         }
         uint32_t p = pressed();
+        if ((carrie_l == 2 || carrie_r == 2) && (p & (B_UP | B_DOWN | B_L | B_R | B_LEFT | B_RIGHT))) {
+            if (p & B_UP) p2_watts++;
+            if (p & B_DOWN) p2_watts--;
+            if (p & (B_R | B_RIGHT)) p2_watts += 100;
+            if (p & (B_L | B_LEFT)) p2_watts -= 100;
+            if (p2_watts > 999) p2_watts = 999;
+            if (p2_watts < 1) p2_watts = 1;
+            gift_panel(carrie_l ? l : r, carrie_l ? 0 : 20, 2);
+            continue;
+        }
         if (p & B_A) {
             mg_result a, b;
             uint32_t sd = seed() ^ (IO_FRAMES << 7);
             int e = 0;
-            if (carrie_l || carrie_r) mg_carrie(&game->gb, sd, carrie_l ? &b : &a);
+            if (carrie_l == 2 || carrie_r == 2) e = mg_pikachu2(&game->gb, p2_watts, carrie_l ? &b : &a);
+            else if (carrie_l || carrie_r) mg_carrie(&game->gb, sd, carrie_l ? &b : &a);
             else e = mg_exchange(&l->gb, &r->gb, sd, &a, &b);
             cls();
             title_bar("MYSTERY GIFT");
@@ -1597,11 +1627,11 @@ static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
             gift_panel(r, 20, carrie_r);
             for (int k = 26; k < 34; k++) fill(k, 0, COLS, attr(C_WHITE, C_DBLUE));
             fill(26, 0, COLS, attr(C_YELLOW, C_DBLUE));
-            if (e == MG_LOCKED) put(28, 2, "BOTH NEED MYSTERY GIFT UNLOCKED", attr(C_WHITE, C_DBLUE));
+            if (e == MG_LOCKED) put(28, 2, carrie_l || carrie_r ? "UNLOCK MYSTERY GIFT FIRST (GOLDENROD)" : "BOTH NEED MYSTERY GIFT UNLOCKED", attr(C_WHITE, C_DBLUE));
             else {
-                put(27, 2, carrie_l || carrie_r ? "A GIFT FROM CARRIE!" : "GIFTS EXCHANGED!", attr(C_YELLOW, C_DBLUE));
-                if (!carrie_l) gift_line(28, "A: ", l, &a);
-                if (!carrie_r) gift_line(carrie_l ? 28 : 31, "B: ", r, &b);
+                put(27, 2, carrie_l == 2 || carrie_r == 2 ? "PIKACHU SENT A GIFT!" : carrie_l || carrie_r ? "A GIFT FROM CARRIE!" : "GIFTS EXCHANGED!", attr(C_YELLOW, C_DBLUE));
+                if (!carrie_l) gift_line(29, "A: ", l, &a);
+                if (!carrie_r) gift_line(carrie_l ? 29 : 31, "B: ", r, &b);
                 if ((carrie_l || carrie_r) ? (carrie_l ? b.code : a.code) == MG_OK : (a.code == MG_OK || b.code == MG_OK)) dirty = 1;
             }
             fill(34, 0, COLS, attr(C_GREY, C_BG));
@@ -1669,11 +1699,11 @@ static int ask_cart(int slot, const char *which, int allow_box, int allow_cart)
     put(18, 4, "SAVE BY ITSELF.", attr(C_GREY, C_BG));
     if (mg_select == 1) {
         put(21, 4, "OR PRESS SELECT FOR THE CARTRIDGE", attr(C_GREY, C_BG));
-        put(22, 4, "IN THE SLOT, OR FOR CARRIE (POKEMON", attr(C_GREY, C_BG));
-        put(23, 4, "STADIUM 2) IF THE SLOT IS EMPTY.", attr(C_GREY, C_BG));
+        put(22, 4, "IN THE SLOT, OR FOR CARRIE OR", attr(C_GREY, C_BG));
+        put(23, 4, "PIKACHU 2 IF THE SLOT IS EMPTY.", attr(C_GREY, C_BG));
     } else if (mg_select == 2) {
         put(21, 4, "OR PRESS SELECT FOR CARRIE", attr(C_GREY, C_BG));
-        put(22, 4, "(POKEMON STADIUM 2).", attr(C_GREY, C_BG));
+        put(22, 4, "(STADIUM 2) OR PIKACHU 2 GS.", attr(C_GREY, C_BG));
     } else if (allow_cart) {
         put(21, 4, mg_select == 3 ? "OR PRESS SELECT FOR THE GEN 2" : "OR PRESS SELECT FOR THE GEN 1-3", attr(C_GREY, C_BG));
         put(22, 4, "CARTRIDGE IN THE POCKET'S SLOT.", attr(C_GREY, C_BG));
@@ -1865,12 +1895,12 @@ int main(void)
             mg_select = 1;
             e = pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "GAME A", 0, 1);
             if (e == 1) { mg_select = 0; continue; }
-            if (e == 4) { cl = 1; memset(l, 0, sizeof *l); l->name = "CARRIE"; l->gen = 2; }
+            if (e == 4) { cl = gift_partner(); if (!cl) continue; memset(l, 0, sizeof *l); l->name = cl == 2 ? "PIKACHU 2" : "CARRIE"; l->gen = 2; }
             mg_select = cl ? 3 : l->cart ? 2 : 1;
             e = pick(r, SLOT_CART_B, SLOT_SAVE_B, SAVE_B, PATH_B, G3S_B, "GAME B", 0, !l->cart);
             mg_select = 0;
             if (e == 1) continue;
-            if (e == 4) { if (cl) { show_error("CARRIE NEEDS A GAME TO GIFT"); continue; } cr = 1; memset(r, 0, sizeof *r); r->name = "CARRIE"; r->gen = 2; }
+            if (e == 4) { if (cl) { show_error("A PARTNER NEEDS A GAME TO GIFT"); continue; } cr = gift_partner(); if (!cr) continue; memset(r, 0, sizeof *r); r->name = cr == 2 ? "PIKACHU 2" : "CARRIE"; r->gen = 2; }
             if ((!cl && (l->kind != K_GB || l->gen != 2)) || (!cr && (r->kind != K_GB || r->gen != 2))) { show_error("MYSTERY GIFT IS GOLD/SILVER/CRYSTAL"); continue; }
             if (!cl && !cr && !l->cart && !r->cart && seq(PATH_A, PATH_B)) { show_error("PICK TWO DIFFERENT GAMES"); continue; }
             dbg("loaded\n");

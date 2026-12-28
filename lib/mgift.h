@@ -63,6 +63,13 @@ int mg_exchange(gb_save *a, gb_save *b, uint32_t rnd, mg_result *ra, mg_result *
    one is already waiting (MG_WAITING). */
 int mg_carrie(gb_save *s, uint32_t rnd, mg_result *r);
 
+/* a gift from Pokemon Pikachu 2 GS: the item the Watts buy (1-999; the most
+   expensive one they reach). As in the games' code there is no daily limit and
+   no partner record; Mystery Gift must be unlocked, and an item can't come while
+   one is waiting. */
+int mg_pikachu2(gb_save *s, int watts, mg_result *r);
+uint8_t mg_pikachu2_item(int watts);          /* the item for that many Watts */
+
 const char *mg_deco_name(uint8_t decoflag);
 
 #endif

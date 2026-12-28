@@ -175,3 +175,31 @@ int mg_carrie(gb_save *s, uint32_t seed, mg_result *r)
     give(s, 1, it, d, r);
     return 0;
 }
+
+/* Pokemon Pikachu 2 GS: Watts -> item (Bulbapedia's table) */
+static const struct { int16_t watts; uint8_t item; } P2[11] = {
+    { 1, 0xB9 }, { 100, 0xAD }, { 200, 0x53 }, { 300, 0x04 }, { 400, 0x2B }, { 500, 0x3F },
+    { 600, 0x6D }, { 700, 0xAE }, { 800, 0x41 }, { 900, 0x27 }, { 999, 0x20 }
+};   /* Eon Mail, Berry, Bitter Berry, Great Ball, Max Repel, Ether, MiracleBerry,
+        Gold Berry, Elixer, Revive, Rare Candy */
+
+uint8_t mg_pikachu2_item(int w)
+{
+    uint8_t it = 0;
+    for (int i = 0; i < 11; i++) if (w >= P2[i].watts) it = P2[i].item;
+    return it;
+}
+
+int mg_pikachu2(gb_save *s, int watts, mg_result *r)
+{
+    uint8_t *m = mg(s);
+    r->deco = 0; r->owned_already = 0; r->id = mg_pikachu2_item(watts);
+    if (s->gen != 2) return MG_NOT_GEN2;
+    if (m[3] == 0xFF) { r->code = MG_LOCKED; return MG_LOCKED; }
+    if (!r->id) { r->code = MG_NOT_GEN2; return MG_NOT_GEN2; }
+    if (m[2]) { r->code = MG_WAITING; return 0; }
+    m[2] = r->id;
+    s->dirty = 1;
+    r->code = MG_OK;
+    return 0;
+}

@@ -1,0 +1,29 @@
+slot 10 0 /Assets/gbc/common/Gold.gbc
+press 70 U
+press 90 A
+press 110 A
+press 140 s
+shot 160
+press 170 D
+press 180 A
+shot 200
+press 210 R
+press 220 R
+press 230 R
+press 240 U
+press 245 l
+press 250 R
+press 260 R
+press 270 R
+press 280 R
+press 290 R
+press 300 R
+press 310 R
+shot 320
+press 330 A
+shot 345
+press 355 A
+shot 370
+press 380 t
+shot 430
+end 435
