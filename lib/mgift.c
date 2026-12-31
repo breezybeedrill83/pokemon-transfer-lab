@@ -203,3 +203,20 @@ int mg_pikachu2(gb_save *s, int watts, mg_result *r)
     r->code = MG_OK;
     return 0;
 }
+
+int mg_new_day(gb_save *s, int year, int month, int day)
+{
+    uint8_t *m = mg(s);
+    if (m[3] == 0xFF) return 0;                                  /* locked */
+    if (m[20] == 'P' && m[21] == (uint8_t)(year - 2000) && m[22] == month && m[23] == day) return 0;
+    if (m[3] == 0) return 0;
+    m[3] = 0;                                                    /* ResetDailyMysteryGiftLimitIfUnlocked */
+    s->dirty = 1;
+    return 1;
+}
+
+void mg_stamp(gb_save *s, int year, int month, int day)
+{
+    uint8_t *m = mg(s);
+    m[20] = 'P'; m[21] = (uint8_t)(year - 2000); m[22] = (uint8_t)month; m[23] = (uint8_t)day;
+}

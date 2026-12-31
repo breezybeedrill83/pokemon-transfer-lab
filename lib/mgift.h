@@ -57,6 +57,7 @@ void mg_state_of(const gb_save *s, mg_state *st);
    that can't receive (enum mg_code) gets nothing. rnd: a seed. Returns 0, or
    MG_LOCKED / MG_NOT_GEN2 if no exchange can start (then nothing changes). */
 int mg_exchange(gb_save *a, gb_save *b, uint32_t rnd, mg_result *ra, mg_result *rb);
+void mg_stamp(gb_save *s, int year, int month, int day);   /* the date of this exchange */
 
 /* a gift from the Lab's Carrie: Pokemon Stadium 2's gift table and odds, with
    no Trainer ID limits and no daily limit. The only refusal is an item when
@@ -69,6 +70,14 @@ int mg_carrie(gb_save *s, uint32_t rnd, mg_result *r);
    one is waiting. */
 int mg_pikachu2(gb_save *s, int watts, mg_result *r);
 uint8_t mg_pikachu2_item(int watts);          /* the item for that many Watts */
+
+/* The games clear "gifts today" themselves only while being played, once their
+   own clock says a day has passed, so a ROM save whose game hasn't run since
+   keeps yesterday's count. The Lab clears it too when the Pocket's date isn't
+   the date of the Lab's last exchange for this save (kept in 4 unused bytes of
+   the block, +20: 'P', year - 2000, month, day; none counts as another day).
+   1 if it cleared a count. */
+int mg_new_day(gb_save *s, int year, int month, int day);
 
 const char *mg_deco_name(uint8_t decoflag);
 

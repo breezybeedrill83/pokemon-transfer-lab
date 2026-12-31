@@ -54,6 +54,12 @@ int main(int argc, char **argv)
     printf("carrie x3000: %d decorations (%d kinds), %d items, %d refused; decorations owned %d\n", deco, st.decos, item, wait, st.decos);
     printf(" stadium 2 extras: tentacool doll %d, pikachu bed %d, big lapras %d, surf pikachu %d\n", seen[39], seen[3], seen[42], seen[20]);
     int kinds = 0; for (int i = 0; i < 256; i++) kinds += items[i] != 0; printf(" item kinds %d (want 34), hp up %d, pp up %d\n", kinds, items[0x26], items[0x3E]);
+    /* a new day clears the count; the same day doesn't */
+    mg_stamp(&a, 2026, 12, 30);
+    if (!mg_new_day(&a, 2026, 12, 31) || A[MG_BASE + 3] != 0) { puts("FAIL: new day"); fails++; }
+    A[MG_BASE + 3] = 3; mg_stamp(&a, 2026, 12, 31);
+    if (mg_new_day(&a, 2026, 12, 31) || A[MG_BASE + 3] != 3) { puts("FAIL: same day"); fails++; }
+    A[MG_BASE + 20] = 0; if (!mg_new_day(&a, 2026, 12, 31)) { puts("FAIL: no stamp"); fails++; }
     /* Pikachu 2 GS */
     { static const int w[] = { 1, 99, 100, 450, 998, 999 }; static const uint8_t want[] = { 0xB9, 0xB9, 0xAD, 0x2B, 0x27, 0x20 };
       for (int i = 0; i < 6; i++) if (mg_pikachu2_item(w[i]) != want[i]) { printf("FAIL: %d W gave 0x%02X\n", w[i], mg_pikachu2_item(w[i])); fails++; } }

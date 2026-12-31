@@ -1590,8 +1590,14 @@ static int gift_partner(void)
 
 static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
 {
-    int dirty = 0, shown = 0, saved = 0;
+    int dirty = 0, shown = 0, saved = 0, newday = 0;
     side *game = carrie_l ? r : l;
+    uint32_t td = today();
+    int ty = (int)(td >> 16), tm = (int)((td >> 8) & 0xFF), tdd = (int)(td & 0xFF);
+    if (ty >= 2000 && tm >= 1 && tdd >= 1) {                  /* the games clear "today" only while played */
+        if (!carrie_l && mg_new_day(&l->gb, ty, tm, tdd)) newday = 1;
+        if (!carrie_r && mg_new_day(&r->gb, ty, tm, tdd)) newday = 1;
+    }
     for (;;) {
         if (!shown) {
             cls();
@@ -1600,8 +1606,8 @@ static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
             gift_panel(r, 20, carrie_r);
             fill(34, 0, COLS, attr(C_GREY, C_BG));
             put(34, 1, "A GIFT  START SAVE  B BACK", attr(C_GREY, C_BG));
-            status(saved ? "SAVED" : dirty ? "NOT SAVED YET" : "READY");
-            shown = 1; saved = 0;
+            status(saved ? "SAVED" : dirty ? "NOT SAVED YET" : newday ? "A NEW DAY: GIFT LIMITS RESET" : "READY");
+            shown = 1; saved = 0; newday = 0;
         }
         uint32_t p = pressed();
         if ((carrie_l == 2 || carrie_r == 2) && (p & (B_UP | B_DOWN | B_L | B_R | B_LEFT | B_RIGHT))) {
@@ -1620,7 +1626,10 @@ static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
             int e = 0;
             if (carrie_l == 2 || carrie_r == 2) e = mg_pikachu2(&game->gb, p2_watts, carrie_l ? &b : &a);
             else if (carrie_l || carrie_r) mg_carrie(&game->gb, sd, carrie_l ? &b : &a);
-            else e = mg_exchange(&l->gb, &r->gb, sd, &a, &b);
+            else {
+                e = mg_exchange(&l->gb, &r->gb, sd, &a, &b);
+                if (!e && ty >= 2000) { mg_stamp(&l->gb, ty, tm, tdd); mg_stamp(&r->gb, ty, tm, tdd); }
+            }
             cls();
             title_bar("MYSTERY GIFT");
             gift_panel(l, 0, carrie_l);
