@@ -53,11 +53,25 @@ static uint32_t shiny_pid(uint32_t id, uint32_t rnd, int gender, int ratio)
 
 static uint32_t lcrng(uint32_t *s) { *s = *s * 0x41C64E6Du + 0x6073u; return *s >> 16; }
 
+static const walker_species *species_of(uint16_t species)
+{
+    for (int i = 0; i < WALKER_SPECIES; i++) if (SPECIES[i].species == species) return &SPECIES[i];
+    return 0;
+}
+
+int walker_about(uint16_t species, int *ability1, int *ability2, int *friendship)
+{
+    const walker_species *sp = species_of(species);
+    if (!sp) return 0;
+    *ability1 = sp->ability1; *ability2 = sp->ability2 == sp->ability1 ? 0 : sp->ability2; *friendship = sp->friendship;
+    return 1;
+}
+
 int walker_give(nds_save *s, const walker_mon *m, uint32_t rnd, int year, int month, int day, int *box, int *slot)
 {
     uint8_t q[NDS_PK_SIZE], *to = 0;
     const uint8_t *tr = s->raw + s->general + TRAINER;
-    const walker_species *sp = 0;
+    const walker_species *sp;
     uint32_t id, pid, seed, iv;
     int i, b = 0, k = 0, lang = tr[0x19], col;
     if (s->game != NDS_HGSS) return NDS_X_GEN;
@@ -68,7 +82,7 @@ int walker_give(nds_save *s, const walker_mon *m, uint32_t rnd, int year, int mo
             if (!t.present) { to = nds_box_slot(s, b, k); *box = b; *slot = k; break; }
         }
     if (!to) return NDS_X_FULL;
-    for (i = 0; i < WALKER_SPECIES; i++) if (SPECIES[i].species == m->species) sp = &SPECIES[i];
+    sp = species_of(m->species);
     if (!sp) return NDS_X_SPECIES;
     for (i = 0; i < NDS_PK_SIZE; i++) q[i] = 0;
 

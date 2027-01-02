@@ -1,0 +1,37 @@
+slot 10 0 /Assets/gb/common/Red.gb
+press 70 U
+press 80 U
+press 92 A
+press 110 A
+press 130 A
+shot 158
+press 165 U
+press 173 U
+press 181 A
+press 191 D
+press 199 A
+shot 207
+press 212 R
+shot 219
+press 224 R
+shot 231
+press 236 B
+press 246 A
+press 256 A
+shot 264
+press 268 A
+shot 280
+press 284 A
+press 296 D
+press 304 A
+press 314 A
+press 324 A
+shot 336
+press 340 A
+shot 352
+press 356 A
+press 366 A
+press 376 A
+press 400 t
+shot 470
+end 475

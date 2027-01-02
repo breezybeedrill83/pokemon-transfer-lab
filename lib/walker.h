@@ -34,6 +34,9 @@ const walker_route *walker_get(int route);
 int walker_has_national(const nds_save *s);
 /* whether this random number makes a shiny one: 1 in 8192 */
 int walker_shiny(uint32_t rnd);
+/* what every one of a species has: its abilities (the second 0 if it has one)
+ * and friendship. 0 if the species isn't on a route. */
+int walker_about(uint16_t species, int *ability1, int *ability2, int *friendship);
 /* makes the Pokemon and puts it in the first free place of the boxes, and in the
  * Pokedex. NDS_X_OK, NDS_X_GEN (not HeartGold/SoulSilver) or NDS_X_FULL. */
 int walker_give(nds_save *s, const walker_mon *m, uint32_t rnd, int year, int month, int day, int *box, int *slot);

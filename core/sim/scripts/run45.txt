@@ -1,23 +1,21 @@
-slot 1 0 /Assets/ptlab/common/Pokemon Transfer Lab.ptl
 slot 10 0 /Assets/nds/common/Pokemon Platinum.nds
 slot 11 0 /Assets/nds/common/Pokemon Black 2.nds
-shot 30
-press 35 D
-shot 45
-press 50 A
-press 70 A
-press 90 A
-shot 115
-press 120 R
-press 135 l
-press 150 L
-shot 165
-press 170 A
-shot 190
-press 200 r
-press 215 s
-shot 255
-press 265 t
-shot 345
-shot 440
-end 445
+press 70 D
+press 85 A
+press 105 A
+press 125 A
+press 155 R
+press 170 l
+press 185 L
+shot 200
+press 205 A
+press 220 A
+shot 240
+press 250 r
+press 265 s
+shot 320
+press 330 A
+shot 360
+press 520 t
+shot 700
+end 760

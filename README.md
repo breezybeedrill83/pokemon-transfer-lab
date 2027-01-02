@@ -9,7 +9,7 @@ An Analogue Pocket core styled after Pokémon Stadium 2's Pokémon Lab, for movi
 | Item PC | Items between two games of one generation, Gens 2-5: PC item storage in Gen 2-3, the bag in Gen 4-5. |
 | Box | A Gen 3 game and the Pokémon Box, with Pokémon Box's four reward Eggs in an easy-to-reach gift box. |
 | Event Tickets | Shows which of a game's event tickets its save has, and adds the ones it doesn't: GS Ball (Crystal), Eon, Mystic and Aurora Tickets, Old Sea Map, Member Card, Oak's Letter, Azure Flute, Secret Key, Enigma Stone, Liberty Pass. |
-| Mart | Opens the shop of the game you pick: Gen 3-5 items, Pokemon Pikachu 2 GS's gifts (Gen 2), Pokewalker routes (HeartGold/SoulSilver). The Watts are one pool for every generation: type in what you've earned, or buy them with any Gen 1-5 game's money ($10 a Watt). |
+| Mart | Opens the shop of the game you pick: Gen 3-5 items, Pokemon Pikachu 2 GS's gifts (Gen 2), Pokemon Stadium 1 and 2's prizes (Gens 1 and 2), Pokemon Ranger's Manaphy Egg (Gen 4), Pokewalker routes (HeartGold/SoulSilver). SUMMARY shows a Pokemon before it is bought. The Watts are one pool for every generation: type in what you've earned, or buy them with any Gen 1-5 game's money ($10 a Watt). |
 
 The libraries are written to run on the core's soft CPU (no heap, no libc). Every save library and every cross-generation conversion is checked against PKHeX, built from source, on real saves (see the test sections below).
 
@@ -124,6 +124,8 @@ Gen 1 arrives with full HP. `tools/gbtool.c` and `test/run_gb_tests.py`.
 `lib/mart.c`. The pool is `/Saves/gba/common/Pokemon Transfer Lab Watts.ptw`: two records written in turn, so a write cut short leaves the other. Gen 4 sells Battle Revolution's items (12 Poke Coupons a Watt), Gen 3 Pokemon XD's plus Leftovers and Double Team (75 Coupons = 8 W; TMs 4 a Watt), Gen 5 Dream Radar's at the Lab's own prices. Items go to the Gen 3 item PC (TMs and Berries to FireRed/LeafGreen's TM Case and Berry Pouch, once the game has given them) or the Gen 4-5 bag. START writes the game first, then the pool. `test/mart_test.c` needs no saves and runs in CI.
 
 **Pokewalker routes** (`lib/walker.c`, HeartGold/SoulSilver): all 27 routes, event ones included, are open. Each sells its six Pokemon and ten items for Watts; the twelve that need the National Dex in the game refuse a save without it. Pokemon are made by the game's own rules (PID, IVs, moves, met data: checked with PKHeX, all legal), except that one in 8192 is shiny, which the real Pokewalker never gives, so those fail a legality check. Tables: `tools/gen_walker_tables.py`; `test/walker_test.c`.
+
+**Prizes** (`lib/prize.c`): Stadium's Hitmonlee and Hitmonchan (2,000 W), Bulbasaur, Charmander, Squirtle and Eevee (2,500), Omanyte and Kabuto (3,000), Amnesia Psyduck (6,000) and Surf for a boxed Pikachu (4,000); Stadium 2's Baton Pass Farfetch'd (4,000) and Earthquake Gligar (6,000); Ranger's Manaphy Egg (10,000), never shiny for the trainer who buys it, as in the game. As many as you like. All legal in PKHeX: `test/prize_test.c`.
 
 ## Item PC
 

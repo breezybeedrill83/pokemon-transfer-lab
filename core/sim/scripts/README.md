@@ -16,9 +16,12 @@ saves where the script's ROM paths point (`/Assets/x/common/NAME.ext` ->
 | runpc.txt | Item PC Platinum -> HeartGold: 1, all, 10, save | Pt, HG |
 | runbox.txt | Box mode deposit, then Transfer from the Box to Diamond, save | LeafGreen, Diamond |
 | runmart1.txt | Mart: 250 W typed in, then 1,100 W bought with Emerald's money | Emerald |
-| runmart2.txt | Mart: items bought for Platinum, one refused for lack of Watts, save | Platinum, a pool with Watts (run runmart1 first) |
-| runwalker.txt | Mart, Pokewalker pages: a Doduo bought, a Quiet Cave one refused without the National Dex, save | HeartGold, a pool with Watts |
+| runmart2.txt | Mart: items bought for Platinum, one refused for lack of Watts, save | Platinum, a pool with 1,200-1,999 W |
+| runwalker.txt | Mart, Pokewalker pages: a Doduo looked at and bought, a Quiet Cave one refused without the National Dex, save | HeartGold, a pool with Watts |
 | runticket.txt | Event tickets: one not active turned on, one added, save | FireRed |
+| runprize1.txt | Mart: Stadium's Psyduck looked at and bought, Surf taught to a boxed Pikachu | Red, a pool with 10,000 W or more |
+| runprize2.txt | Mart: Stadium 2's Gligar | Gold, a pool with 6,000 W or more |
+| runprize4.txt | Mart: Ranger's Manaphy Egg | Diamond, a pool with 10,000 W or more |
 | runpika.txt | Mart: Pikachu 2 GS sends Gold a Rare Candy (999 W); a second gift refused | Gold with Mystery Gift unlocked, a pool with 999 W or more |
 
 Key letters: U D L R (pad), A B X Y, l r (shoulders), s (select), t (start).

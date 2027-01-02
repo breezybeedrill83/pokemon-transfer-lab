@@ -4,29 +4,37 @@ press 80 U
 press 92 A
 press 110 A
 press 130 A
-shot 158
-press 165 R
+press 162 R
+press 168 R
 press 173 D
 press 179 D
 press 185 D
 press 191 A
 shot 198
-press 202 A
-shot 214
-press 218 A
-press 226 L
-press 234 L
-press 242 L
-press 250 L
-press 258 L
-press 266 L
-press 274 L
-press 282 L
-press 290 L
-shot 298
-press 302 A
-shot 312
-press 316 A
-press 335 t
-shot 420
-end 425
+press 202 D
+press 210 A
+shot 218
+press 222 B
+shot 230
+press 234 A
+press 242 A
+press 252 A
+shot 262
+press 266 A
+press 276 L
+press 284 L
+press 292 L
+press 300 L
+press 308 L
+press 316 L
+press 324 L
+press 332 L
+press 340 L
+press 346 L
+press 354 A
+press 361 A
+shot 366
+press 370 A
+press 385 t
+shot 470
+end 475

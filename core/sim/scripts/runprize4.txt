@@ -1,0 +1,24 @@
+slot 10 0 /Assets/nds/common/Diamond.nds
+press 70 U
+press 80 U
+press 92 A
+press 110 A
+press 130 A
+press 165 R
+shot 172
+press 180 A
+press 188 D
+press 196 A
+shot 204
+press 210 R
+shot 217
+press 222 B
+press 232 A
+press 242 A
+press 252 A
+shot 262
+press 268 A
+press 280 A
+press 300 t
+shot 420
+end 425

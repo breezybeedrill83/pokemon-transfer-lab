@@ -45,6 +45,7 @@
 #include "../../lib/mart.h"
 #include "../../lib/walker.h"
 #include "../../lib/ticket.h"
+#include "../../lib/prize.h"
 
 /* ---------------------------------------------------------------- WORK layout */
 #define SAVE_A   (WORK + 0x000000)       /* up to 512 KiB each */
@@ -1002,6 +1003,11 @@ static void rownum(int r, const char *label, uint32_t v)
 
 static int is_shiny(side *p, int box, int slot);
 
+/* a Pokemon for sale: what it only gets when it's bought shows as "?" (values
+   left at -1, nature at -2), so looking can't be used to pick a good one */
+static int for_sale, sale_ability2;
+static void num_or_q(int r, int c, int v, uint16_t a) { if (for_sale && v < 0) put(r, c, "?", a); else putnum(r, c, (uint32_t)v, a); }
+
 static void draw_summary(side *p, int page, const summary *o, const view *v, int star)
 {
     static const char *const PAGES[3] = { "INFO", "STATS", "MOVES" };
@@ -1024,6 +1030,7 @@ static void draw_summary(side *p, int page, const summary *o, const view *v, int
     put(4, 2, o->nick, attr(C_YELLOW, C_BG));
     if (o->gender == 0) put(4, 14, "M", attr(C_LBLUE, C_BG));
     else if (o->gender == 1) put(4, 14, "F", attr(C_PINK, C_BG));
+    else if (for_sale && o->gender == -2) put(4, 14, "?", attr(C_GREY, C_BG));
     if (star) put(4, 2 + slen(o->nick), "*", attr(C_YELLOW, C_BG));
     if (!o->egg) { put(4, 30, "LV", attr(C_GREY, C_BG)); putnum(4, 33, (uint32_t)o->level, w); }
     buf[0] = '#'; buf[1] = (char)('0' + o->species / 100); buf[2] = (char)('0' + o->species / 10 % 10); buf[3] = (char)('0' + o->species % 10); buf[4] = ' '; buf[5] = 0;
@@ -1038,7 +1045,10 @@ static void draw_summary(side *p, int page, const summary *o, const view *v, int
         r += 2;
         if (o->gen >= 2) { row(r++, "ITEM", o->item ? item_name_gen(o->gen, o->item) : "NONE", w); }
         if (o->nature >= 0) row(r++, "NATURE", nature_name(o->nature), w);
+        else if (o->nature == -2) row(r++, "NATURE", "?", w);
         if (o->ability > 0) row(r++, "ABILITY", ability_name(o->ability), w);
+        if (for_sale && sale_ability2) { put(r, 11, "OR", attr(C_GREY, C_BG)); put(r++, 14, ability_name(sale_ability2), w); }
+        if (for_sale) row(r++, "SHINY", o->egg ? "NO (TRADE THE EGG FIRST)" : "?", w);
         rownum(r++, "EXP. POINTS", o->exp);
         if (o->friendship >= 0) { rownum(r, o->egg ? "EGG CYCLES" : "FRIENDSHIP", (uint32_t)o->friendship); r++; }
         r++;
@@ -1053,7 +1063,7 @@ static void draw_summary(side *p, int page, const summary *o, const view *v, int
                 d[4] = '-'; d[5] = (char)('0' + o->met_month / 10); d[6] = (char)('0' + o->met_month % 10);
                 d[7] = '-'; d[8] = (char)('0' + o->met_day / 10); d[9] = (char)('0' + o->met_day % 10); d[10] = 0;
                 put(r, 22, d, w);
-            }
+            } else if (for_sale) put(r, 22, "ON ?", w);
             r++;
         }
         if (o->version > 0) row(r++, "FROM", game_name_of(o->version), w);
@@ -1073,13 +1083,16 @@ static void draw_summary(side *p, int page, const summary *o, const view *v, int
             put(r, 2, o->gen == 1 && i == 4 ? "SPECIAL" : N[i], i == up ? attr(C_RED, C_BG) : i == dn ? attr(C_LBLUE, C_BG) : attr(C_GREY, C_BG));
             if (i == up) put(r, 10, "+", attr(C_RED, C_BG));
             if (i == dn) put(r, 10, "-", attr(C_LBLUE, C_BG));
-            putnum(r, 14, (uint32_t)o->stats[i], w);
-            putnum(r, 22, (uint32_t)o->ivs[i], w);
+            num_or_q(r, 14, o->stats[i], w);
+            num_or_q(r, 22, o->ivs[i], w);
             putnum(r, 28, (uint32_t)o->evs[i], w);
         }
         if (o->gen >= 3) put(24, 2, "+ RAISED BY ITS NATURE  - LOWERED", attr(C_GREY, C_BG));
-        put(26, 2, "STATS ARE WORKED OUT AS THE GAME DOES", attr(C_GREY, C_BG));
-        put(27, 2, "(BOXED POKEMON DON'T STORE THEM).", attr(C_GREY, C_BG));
+        if (for_sale) put(26, 2, "? IS DRAWN WHEN YOU BUY IT.", attr(C_GREY, C_BG));
+        else {
+            put(26, 2, "STATS ARE WORKED OUT AS THE GAME DOES", attr(C_GREY, C_BG));
+            put(27, 2, "(BOXED POKEMON DON'T STORE THEM).", attr(C_GREY, C_BG));
+        }
     } else {
         put(8, 2, "MOVE", attr(C_GREY, C_BG));
         put(8, 24, "PP", attr(C_GREY, C_BG));
@@ -1094,7 +1107,7 @@ static void draw_summary(side *p, int page, const summary *o, const view *v, int
             putnum(r, 34, (uint32_t)o->ppups[i], w);
         }
     }
-    status("L/R PAGE  UP/DOWN POKEMON  B BACK");
+    status(for_sale ? "L/R PAGE  B BACK" : "L/R PAGE  UP/DOWN POKEMON  B BACK");
 }
 
 /* the summary of the Pokemon under the cursor; Up/Down go through the box */
@@ -1629,41 +1642,57 @@ static int ask_count(const char *name, uint32_t price, int max)
 }
 
 /* ---- the shop: one screen for every game it sells to ----
-   Page 0 is the game's own list: Gen 2 Pokemon Pikachu 2's gifts, Gens 3-5 the
-   Mart's items. HeartGold and SoulSilver have 27 more, the Pokewalker's routes. */
+   Gen 1: Stadium's prizes. Gen 2: Pikachu 2's gifts, Stadium 2's prizes.
+   Gens 3-5: the Mart's items; Gen 4 also Ranger's Manaphy Egg, and HeartGold and
+   SoulSilver the Pokewalker's 27 routes. */
 typedef struct {
-    enum { S_ITEM, S_MON, S_GIFT } kind;
+    enum { S_ITEM, S_MON, S_GIFT, S_PRIZE, S_SURF } kind;
     const char *name, *more;            /* more: a TM's move, a Pokemon's gender */
     uint32_t price;
     int number;                         /* how many it has, or the level; -1 nothing */
     uint16_t item;
     const walker_mon *mon;
+    const prize *prize;
 } shop_row;
 
-static int shop_pages(side *s) { return s->kind == K_NDS && s->nds.game == NDS_HGSS ? 1 + WALKER_ROUTES : 1; }
-static int shop_rows(side *s, int page)
+enum { P_MART, P_PIKACHU, P_PRIZE, P_ROUTE };                  /* what a page sells; a route is P_ROUTE + its number */
+static int shop_pages(side *s) { return s->gen == 2 ? 2 : s->gen != 4 ? 1 : s->nds.game == NDS_HGSS ? 2 + WALKER_ROUTES : 2; }
+static int shop_page(side *s, int page)
+{
+    if (s->gen == 1) return P_PRIZE;
+    if (!page) return s->gen == 2 ? P_PIKACHU : P_MART;
+    return page == 1 ? P_PRIZE : P_ROUTE + page - 2;
+}
+static int shop_rows(side *s, int what)
 {
     int n;
-    if (page) return WALKER_MONS + WALKER_ITEMS;
-    if (s->gen == 2) return 11;
+    if (what >= P_ROUTE) return WALKER_MONS + WALKER_ITEMS;
+    if (what == P_PIKACHU) return 11;
+    if (what == P_PRIZE) { prize_list(s->gen, &n); return n + (s->gen == 1); }
     mart_list(s->gen, &n);
     return n;
 }
-static shop_row shop_get(side *s, int page, int i)
+static shop_row shop_get(side *s, int what, int i)
 {
-    shop_row r = { S_ITEM, "", "", 0, -1, 0, 0 };
+    shop_row r = { S_ITEM, "", "", 0, -1, 0, 0, 0 };
     uint16_t move = 0;
-    if (page && i < WALKER_MONS) {
-        const walker_mon *m = &walker_get(page - 1)->mons[i];
+    if (what == P_PRIZE) {
+        int n; const prize *z = prize_list(s->gen, &n);
+        if (i == n) { r.kind = S_SURF; r.name = "SURF FOR YOUR PIKACHU"; r.price = PRIZE_SURF_WATTS; return r; }
+        r.kind = S_PRIZE; r.prize = &z[i]; r.name = z[i].name; r.price = z[i].watts; r.number = z[i].level;
+        return r;
+    }
+    if (what >= P_ROUTE && i < WALKER_MONS) {
+        const walker_mon *m = &walker_get(what - P_ROUTE)->mons[i];
         r.kind = S_MON; r.mon = m; r.name = species_name(m->species); r.price = m->watts; r.number = m->level;
         if (m->gender < 2 && m->species != 29 && m->species != 32) r.more = m->gender ? "F" : "M";   /* the Nidorans' names say it */
         return r;
     }
-    if (!page && s->gen == 2) {
+    if (what == P_PIKACHU) {
         uint8_t it = 0;
         r.kind = S_GIFT; r.price = (uint32_t)mg_pikachu2_gift(i, &it); r.item = it;
-    } else if (page) {
-        const walker_item *w = &walker_get(page - 1)->items[i - WALKER_MONS];
+    } else if (what >= P_ROUTE) {
+        const walker_item *w = &walker_get(what - P_ROUTE)->items[i - WALKER_MONS];
         r.item = w->item; r.price = w->watts; move = w->move;
     } else {
         int n; const mart_item *m = &mart_list(s->gen, &n)[i];
@@ -1673,6 +1702,71 @@ static shop_row shop_get(side *s, int page, int i)
     if (move) r.more = move_name(move);
     if (r.kind == S_ITEM) r.number = mart_have(&s->items, r.item);
     return r;
+}
+
+/* the summary screen for a Pokemon not bought yet */
+static void shop_summary(side *s, const shop_row *x)
+{
+    summary o; view v;
+    int page = 0, a1 = 0, a2 = 0, fr = 70;
+    const walker_mon *m = x->mon;
+    const prize *z = x->prize;
+    memset(&o, 0, sizeof o); memset(&v, 0, sizeof v);
+    o.gen = s->gen; o.present = 1; o.met_level = o.ability = o.ball = o.version = o.language = o.ot_gender = -1;
+    o.nature = s->gen >= 3 ? -2 : -1;
+    for (int i = 0; i < 6; i++) o.stats[i] = o.ivs[i] = -1;
+    o.tid = s->kind == K_GB ? 2000 : (uint16_t)save_ids(s);
+    if (m) {
+        walker_about(m->species, &a1, &a2, &fr);
+        o.species = m->species; o.level = m->level; o.gender = m->gender; o.exp = m->exp;
+        for (int i = 0; i < 4; i++) { o.moves[i] = m->moves[i]; o.pp[i] = o.ppmax[i] = m->pp[i]; }
+        o.met_level = m->level;
+    } else {
+        o.species = z->species; o.level = z->level; o.item = z->item; o.exp = prize_exp(s->gen, z);
+        o.gender = s->gen == 1 ? -1 : -2;
+        for (int i = 0; i < 4; i++) { o.moves[i] = z->moves[i]; if (z->moves[i]) o.pp[i] = o.ppmax[i] = move_pp(s->gen, z->moves[i]); }
+        if (s->gen == 4) { o.egg = 1; o.gender = 2; a1 = 93; fr = 10; o.fateful = 1; }
+    }
+    if (s->gen >= 3) { o.ability = a1; o.ball = 4; }
+    o.friendship = s->gen == 1 ? -1 : fr;
+    scpy(o.nick, o.egg ? "EGG" : species_name(o.species));
+    scpy(o.ot, s->gen == 1 ? "STADIUM" : s->gen == 2 ? "Stadium" : "YOU");
+    for_sale = 1; sale_ability2 = a2;
+    for (;;) {
+        draw_summary(s, page, &o, &v, 0);
+        uint32_t k;
+        while (!(k = pressed())) ;
+        if (k & B_B) break;
+        if (k & (B_LEFT | B_L)) page = (page + 2) % 3;
+        if (k & (B_RIGHT | B_R)) page = (page + 1) % 3;
+    }
+    for_sale = 0;
+    cls();
+}
+
+/* Surf for the first boxed Pikachu without it, or the next ones if that's refused */
+static int shop_surf(side *s, uint32_t price)
+{
+    char b[12], title[24];
+    int any = 0;
+    for (int bx = 0; bx < s->gb.boxes; bx++) for (int k = 0; k < gb_box_count(&s->gb, bx); k++) {
+        if (!prize_surf_ok(&s->gb, bx, k)) continue;
+        gb_mon_info i; gb_box_info(&s->gb, bx, k, &i);
+        const char *mv[4]; int at = -1;
+        any = 1;
+        nickname(s, bx, k); scpy(title, nick);
+        ask_box(join(line1, "TEACH SURF TO ", title, "?"), join(line2, "LEVEL ", numstr(i.level, b), ""));
+        put(29, 14, join(line2, "BOX ", numstr((uint32_t)bx + 1, b), ""), attr(C_GREY, C_DBLUE));
+        if (!yes_no()) continue;
+        for (int j = 3; j >= 0; j--) { mv[j] = move_name(i.moves[j]); if (!i.moves[j]) at = j; }
+        if (at < 0) { at = menu_box("FORGET WHICH MOVE?", mv, 4); if (at < 0) return 0; }
+        if (prize_surf(&s->gb, bx, k, at)) return 0;
+        watts -= price;
+        say(join(line1, title, " LEARNED SURF!", 0), 0, 0);
+        return 1;
+    }
+    if (!any) say("NO PIKACHU IN THIS GAME'S BOXES", "THAT CAN LEARN IT.", "PUT YOURS IN A PC BOX FIRST.");
+    return 0;
 }
 
 /* buys row r; 1 if the save changed */
@@ -1701,6 +1795,7 @@ static int shop_buy(side *s, const shop_row *r)
     if (!can) { show_error("NOT ENOUGH WATTS"); return 0; }
     ask_box(join(line1, "BUY ", r->name, "?"), join(line2, "IT COSTS ", numstr(r->price, b), " W."));
     if (!yes_no()) return 0;
+    if (r->kind == S_SURF) return shop_surf(s, r->price);
     if (r->kind == S_GIFT) {
         mg_result g;
         if (mg_pikachu2(&s->gb, (int)r->price, &g) || g.code != MG_OK) { show_error("PIKACHU COULDN'T SEND IT"); return 0; }
@@ -1708,8 +1803,17 @@ static int shop_buy(side *s, const shop_row *r)
         say("PIKACHU SENT A GIFT!", "IT'S WAITING AT THE POKEMON CENTER.", 0);
         return 1;
     }
-    uint32_t d = today();
-    int bx = 0, sl = 0, e = walker_give(&s->nds, r->mon, seed() ^ (IO_FRAMES << 9), (int)(d >> 16), (int)((d >> 8) & 0xFF), (int)(d & 0xFF), &bx, &sl);
+    uint32_t d = today(), rnd = seed() ^ (IO_FRAMES << 9);
+    int y = (int)(d >> 16), mo = (int)((d >> 8) & 0xFF), dy = (int)(d & 0xFF), bx = 0, sl = 0, e;
+    if (r->kind == S_PRIZE) {
+        e = s->kind == K_GB ? prize_give_gb(&s->gb, r->prize, rnd, &bx, &sl) : prize_give_egg(&s->nds, r->prize, rnd, lower_has(s->path, "pearl"), y, mo, dy, &bx, &sl);
+        if (e) { show_error(e == PRIZE_FULL ? "EVERY BOX IS FULL" : "COULDN'T MAKE THAT ONE"); return 0; }
+        watts -= r->price;
+        if (s->gen == 2 && is_shiny(s, bx, sl)) say("* * *  A SHINY ONE!  * * *", 0, 0);
+        say(join(line1, "YOU GOT ", r->name, "!"), join(line2, "IT'S IN BOX ", numstr((uint32_t)bx + 1, b), "."), 0);
+        return 1;
+    }
+    e = walker_give(&s->nds, r->mon, rnd, y, mo, dy, &bx, &sl);
     if (e) { show_error(e == NDS_X_FULL ? "EVERY BOX IS FULL" : "COULDN'T MAKE THAT ONE"); return 0; }
     watts -= r->price;
     if (is_shiny(s, bx, sl)) say("* * *  A SHINY ONE!  * * *", 0, 0);
@@ -1720,7 +1824,7 @@ static int shop_buy(side *s, const shop_row *r)
 static const char *shop_to(side *s, const shop_row *r)
 {
     static const char *const TO[4] = { "TO THE ITEM PC", "TO THE BAG", "TO THE TM CASE", "TO THE BERRY POUCH" };
-    return r->kind == S_MON ? "TO THE BOX" : r->kind == S_GIFT ? "TO THE POKEMON CENTER" : TO[mart_place(&s->items, r->item)];
+    return r->kind == S_MON || r->kind == S_PRIZE ? "TO THE BOX" : r->kind == S_SURF ? "TO A BOXED PIKACHU" : r->kind == S_GIFT ? "TO THE POKEMON CENTER" : TO[mart_place(&s->items, r->item)];
 }
 
 #define SHOP_ROWS 27
@@ -1731,35 +1835,36 @@ static void run_shop(side *s)
     const char *const HELP = "A BUY   START SAVE   B BACK";
     status(HELP);
     for (;;) {
-        const int n = shop_rows(s, page);
-        const walker_route *R = page ? walker_get(page - 1) : 0;
+        const int what = shop_page(s, page), n = shop_rows(s, what);
+        const walker_route *R = what >= P_ROUTE ? walker_get(what - P_ROUTE) : 0;
         const int locked = R && R->national && !walker_has_national(&s->nds);
         char b[12];
         if (cur >= n) cur = n - 1;
         if (cur < top) top = cur;
         if (cur >= top + SHOP_ROWS) top = cur - SHOP_ROWS + 1;
-        const shop_row now = shop_get(s, page, cur);
+        const shop_row now = shop_get(s, what, cur);
         title_bar("MART");
         fill(1, 0, COLS, attr(C_WHITE, C_BG));
         fill(2, 0, COLS, attr(C_WHITE, C_BLUE));
         put(2, 1, s->name, attr(C_WHITE, C_BLUE));
         put(2, COLS - 1 - slen(shop_to(s, &now)), shop_to(s, &now), attr(C_WHITE, C_BLUE));
         fill(3, 0, COLS, attr(C_YELLOW, C_PANEL));
-        const char *title = R ? R->name : s->gen == 2 ? "POKEMON PIKACHU 2 GS" : "MART";
+        const char *title = R ? R->name : what == P_PIKACHU ? "POKEMON PIKACHU 2 GS" : what == P_MART ? "MART" : s->gen == 1 ? "POKEMON STADIUM" : s->gen == 2 ? "POKEMON STADIUM 2" : "POKEMON RANGER";
         if (pages > 1) {
             put(3, 1, join(line1, "< ", title, " >"), attr(C_YELLOW, C_PANEL));
-            put(3, COLS - 1 - slen(join(line2, numstr((uint32_t)page + 1, b), "/28", 0)), line2, attr(C_YELLOW, C_PANEL));
+            char c[12];
+            put(3, COLS - 1 - slen(join(line2, numstr((uint32_t)page + 1, b), "/", numstr((uint32_t)pages, c))), line2, attr(C_YELLOW, C_PANEL));
         } else put(3, 1, title, attr(C_YELLOW, C_PANEL));
         fill(4, 0, COLS, attr(C_WHITE, C_BG));
         draw_watts(4, 1);
         if (R && R->national) put(4, 21, "NATIONAL DEX ROUTE", attr(locked ? C_PINK : C_GREY, C_BG));
         fill(5, 0, COLS, attr(C_GREY, C_BG));
-        put(5, 25, now.kind == S_MON ? "LEVEL" : now.kind == S_ITEM ? "HAVE" : "", attr(C_GREY, C_BG)); put(5, 33, "PRICE", attr(C_GREY, C_BG));
+        put(5, 25, now.kind == S_MON || now.kind == S_PRIZE ? "LEVEL" : now.kind == S_ITEM ? "HAVE" : "", attr(C_GREY, C_BG)); put(5, 33, "PRICE", attr(C_GREY, C_BG));
         for (int i = 0; i < SHOP_ROWS + 1; i++) {
             int k = top + i, r = 6 + i;
             if (i >= SHOP_ROWS || k >= n) { fill(r, 0, COLS, attr(C_WHITE, C_BG)); continue; }
-            const shop_row x = shop_get(s, page, k);
-            uint16_t a = k == cur ? attr(C_BG, C_YELLOW) : attr(x.price > watts ? C_GREY : x.kind == S_MON ? C_LBLUE : C_WHITE, C_PANEL);
+            const shop_row x = shop_get(s, what, k);
+            uint16_t a = k == cur ? attr(C_BG, C_YELLOW) : attr(x.price > watts ? C_GREY : x.kind == S_MON || x.kind == S_PRIZE ? C_LBLUE : C_WHITE, C_PANEL);
             fill(r, 0, COLS, a);
             put(r, 1, x.name, a);
             put(r, 2 + slen(x.name), x.more, a);
@@ -1767,7 +1872,7 @@ static void run_shop(side *s)
             putnum(r, 33, x.price, a);
         }
         fill(34, 0, COLS, attr(C_GREY, C_BG));
-        put(34, 1, pages > 1 ? "LEFT/RIGHT POKEWALKER ROUTE  L/R SCROLL" : "UP/DOWN CHOOSE   L/R SCROLL", attr(C_GREY, C_BG));
+        put(34, 1, pages > 1 ? "LEFT/RIGHT CHANGE PAGE   L/R SCROLL" : "UP/DOWN CHOOSE   L/R SCROLL", attr(C_GREY, C_BG));
         uint32_t p;
         while (!(p = pressed())) ;
         KEY_SINCE(p, warned);
@@ -1780,8 +1885,11 @@ static void run_shop(side *s)
         if (pages > 1 && (p & B_LEFT)) { page = (page + pages - 1) % pages; cur = top = 0; }
         if (pages > 1 && (p & B_RIGHT)) { page = (page + 1) % pages; cur = top = 0; }
         if (p & B_A) {
-            if (locked) say("FAILURE: NATIONAL DEX REQUIRED", 0, 0);
-            else if (shop_buy(s, &now)) dirty = 1;
+            static const char *const WHAT[] = { "BUY", "SUMMARY", "CANCEL" };
+            int ch = now.kind == S_MON || now.kind == S_PRIZE ? menu_box(now.name, WHAT, 3) : 0;
+            if (ch == 1) shop_summary(s, &now);
+            if (ch == 0 && locked) say("FAILURE: NATIONAL DEX REQUIRED", 0, 0);
+            else if (ch == 0 && shop_buy(s, &now)) dirty = 1;
             status(dirty ? "START TO SAVE   B BACK" : HELP);
         }
         if (p & B_START) status(save_with_watts(s, &dirty) ? "SAVED" : "NOT SAVED: START AGAIN");
@@ -1982,7 +2090,7 @@ static int menu(void)
         "TWO GAMES OF ONE GENERATION", "GEN 1-2, GEN 3 TO 4, GEN 4 TO 5",
         "ITEMS BETWEEN TWO GAMES", "A GAME AND ITS GENERATION'S BOX",
         "ADD A GAME'S EVENT TICKETS TO ITS SAVE",
-        "SPEND WATTS, GENS 2 TO 5",
+        "SPEND WATTS, GENS 1 TO 5",
         "GOLD/SILVER/CRYSTAL, OR CARRIE" };
     static int cur = 0;
     for (;;) {
@@ -2247,7 +2355,7 @@ static void run_tickets(side *s)
 static void run_mart(void)
 {
     static const char *const items[3] = { "SHOP", "ADD EARNED WATTS", "BUY WATTS WITH MONEY" };
-    static const char *const help[3] = { "FOR A GEN 2, 3, 4 OR 5 GAME", "TYPE IN WATTS YOU'VE EARNED", "FROM ANY GAME, GENS 1 TO 5: $10 A WATT" };
+    static const char *const help[3] = { "FOR ANY GEN 1 TO 5 GAME", "TYPE IN WATTS YOU'VE EARNED", "FROM ANY GAME, GENS 1 TO 5: $10 A WATT" };
     int cur = 0;
     side *s = &SA;
     for (;;) {
@@ -2269,8 +2377,7 @@ static void run_mart(void)
         if (p & B_B) return;
         if (!(p & B_A)) continue;
         if (cur == 1) { run_mart_enter(); continue; }
-        if (pick(s, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, cur ? "A GAME TO PAY" : "A GEN 2-5 GAME", 0, 1)) continue;
-        if (!cur && s->gen == 1) { show_error("THERE'S NOTHING FOR GEN 1 GAMES"); continue; }
+        if (pick(s, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, cur ? "A GAME TO PAY" : "A GAME TO SHOP FOR", 0, 1)) continue;
         dbg("loaded\n");
         cls();
         if (cur) run_mart_money(s); else run_shop(s);

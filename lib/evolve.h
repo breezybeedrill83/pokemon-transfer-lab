@@ -59,6 +59,7 @@ int evo_is_hm(int gen, int game_hgss, uint16_t move);
 
 /* caught, in a Gen 4 Pokedex */
 void nds_dex4(nds_save *s, uint16_t species, int gender, int lang);
+void gb_dex(gb_save *s, uint16_t sp);          /* Gens 1-2: seen and caught */
 const char *move_name(uint16_t move);
 
 #endif

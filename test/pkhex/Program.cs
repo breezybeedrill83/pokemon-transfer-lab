@@ -1,6 +1,8 @@
 using PKHeX.Core;
 static string Hex(ReadOnlySpan<byte> d) => Convert.ToHexString(d);
 var cmd = args[0];
+EncounterEvent.RefreshMGDB();
+ParseSettings.AllowEraCartGB = true;      // Game Boy cartridges, not the 3DS versions
 if (cmd == "verify") {
     // verify SAVE...: checksums and every box slot (species pid) for comparison
     foreach (var path in args.Skip(1)) {
@@ -45,6 +47,13 @@ if (cmd == "verify") {
             var la = new LegalityAnalysis(pk);
             Console.WriteLine($"{b+1}:{s+1} {pk.Species} {(la.Valid ? "legal" : "ILLEGAL")}" + (la.Valid ? "" : " | " + la.Report().Replace("\n", " / ")));
         }
+    }
+} else if (cmd == "manaphy") {
+    // the Manaphy Egg as PKHeX makes it, for each game and language (lib/prize.c)
+    foreach (var v in new[] { GameVersion.D, GameVersion.Pt, GameVersion.HG }) foreach (var l in new[] { 1, 2, 3, 4, 5, 7 }) {
+        var g = new PGT { GiftType = GiftType4.ManaphyEgg };
+        var pk = g.ConvertToPKM(new SimpleTrainerInfo(v) { Language = l, OT = "MAC", TID16 = 1, SID16 = 2 }, EncounterCriteria.Unrestricted);
+        Console.WriteLine($"{v} {l} {(new LegalityAnalysis(pk).Valid ? "legal" : "ILLEGAL")} {Hex(pk.Data[..136])}");
     }
 } else if (cmd == "conv12all") {
     // Time Capsule: every Pokemon of a Gen 1 save as PK2, or of a Gen 2 save as PK1

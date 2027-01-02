@@ -55,12 +55,14 @@ it, and treat the first runs as a test.
   * Decorations go to the PC when the game is continued; items wait at any
     Pokemon Center, 2F.
 * **Mart**: SHOP, ADD EARNED WATTS, BUY WATTS WITH MONEY ($10 a Watt, any Gen 1-5
-  game). SHOP asks for a game and opens its own shop: the items for Gens 3-5,
-  Pokemon Pikachu 2 GS's gifts for Gen 2 (Eon Mail 1 W to Rare Candy 999 W;
-  Mystery Gift must be unlocked and no gift waiting; picked up at any Pokemon
-  Center, 2F), and for HeartGold/SoulSilver the 27 Pokewalker routes as further
-  pages (LEFT/RIGHT). A buys, START saves, B leaves. One pool of Watts pays for
-  everything.
+  game). SHOP asks for a game and opens its own shop; LEFT/RIGHT changes page:
+  * Gen 1: Pokemon Stadium's prizes, and Surf for a Pikachu in a PC box.
+  * Gen 2: Pokemon Pikachu 2 GS's gifts (Mystery Gift must be unlocked and no gift
+    waiting; picked up at any Pokemon Center, 2F); Stadium 2's prizes.
+  * Gens 3-5: items. Gen 4 also has Pokemon Ranger's Manaphy Egg, and
+    HeartGold/SoulSilver the 27 Pokewalker routes.
+  A buys (a Pokemon asks BUY or SUMMARY first; a "?" in the summary is only drawn
+  when it is bought), START saves, B leaves. One pool of Watts pays for everything.
 * **Event Tickets**: pick a game; each ticket shows IN SAVE, NOT IN SAVE or NOT
   ACTIVE (in the bag, its event never turned on). A adds it or turns it on,
   START saves.

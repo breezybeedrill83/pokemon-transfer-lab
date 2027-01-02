@@ -208,6 +208,13 @@ static int gb_name_is(const uint8_t *nick, const uint8_t *name)
     return 1;
 }
 
+/* seen and caught */
+void gb_dex(gb_save *s, uint16_t sp)
+{
+    set_flag(s->raw + (s->gen == 1 ? 0x25A3 : s->game == GB_C ? 0x2A27 : 0x2A4C), sp - 1);
+    set_flag(s->raw + (s->gen == 1 ? 0x25B6 : s->game == GB_C ? 0x2A47 : 0x2A6C), sp - 1);
+}
+
 int evo_gb(gb_save *s, int box, int slot, int tc, evo_result *r)
 {
     gb_mon_info info;
@@ -238,18 +245,14 @@ int evo_gb(gb_save *s, int box, int slot, int tc, evo_result *r)
         work_gb.data[5] = RB_TYPE1[to];
         work_gb.data[6] = RB_TYPE2[to];
         for (i = 0; i < 4; i++) r->moves[i] = work_gb.data[8 + i];
-        set_flag(s->raw + 0x25A3, to - 1);       /* caught */
-        set_flag(s->raw + 0x25B6, to - 1);       /* seen */
         game = EG_RB;
     } else {
-        int caught = s->game == GB_C ? 0x2A27 : 0x2A4C, seen = s->game == GB_C ? 0x2A47 : 0x2A6C;
         work_gb.data[0] = (uint8_t)to;
         work_gb.list_species = (uint8_t)to;
         for (i = 0; i < 4; i++) r->moves[i] = work_gb.data[2 + i];
-        set_flag(s->raw + caught, to - 1);
-        set_flag(s->raw + seen, to - 1);
         game = s->game == GB_C ? EG_C : EG_GS;
     }
+    gb_dex(s, to);
     s->dirty = 1;
     offer(r, game);
     return 1;
