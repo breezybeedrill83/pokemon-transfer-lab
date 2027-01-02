@@ -344,7 +344,7 @@ static const evo_ability *ability_of(uint16_t sp)
     return 0;
 }
 
-static void dex4(nds_save *s, uint16_t sp, int gender, int lang)
+void nds_dex4(nds_save *s, uint16_t sp, int gender, int lang)
 {
     static const uint16_t DEX4[] = { 0x12DC, 0x1328, 0x12B8 };   /* DP, Pt, HGSS, in the general block */
     uint8_t *d = s->raw + s->general + DEX4[s->game == NDS_DP ? 0 : s->game == NDS_PT ? 1 : 2];
@@ -358,6 +358,7 @@ static void dex4(nds_save *s, uint16_t sp, int gender, int lang)
         if (g1) set_flag(second, bit); else second[bit >> 3] &= (uint8_t)~(1 << (bit & 7));
     }
     set_flag(seen, bit);
+    if (sp == 422 && (d[0x108] & 3) == 3) d[0x108] &= 0xFE;      /* Shellos: the West Sea one seen first */
     if (s->game != NDS_DP) {     /* language flags (D/P keep them for a few species only, none of these) */
         int l = lang - 1, li;
         if (l == 3) li = 4; else if (l == 4) li = 3; else if (l > 5) li = 0; else if (l < 0) li = 1; else li = l;
@@ -420,7 +421,7 @@ int evo_nds(nds_save *s, int box, int slot, uint16_t partner, evo_result *r)
     }
     for (i = 0; i < 4; i++) r->moves[i] = rd16(work + 0x28 + 2 * i);
     gender = (work[0x40] >> 1) & 3;
-    if (s->gen == 4) { dex4(s, to, gender, lang); game = s->game == NDS_DP ? EG_DP : s->game == NDS_PT ? EG_PT : EG_HGSS; }
+    if (s->gen == 4) { nds_dex4(s, to, gender, lang); game = s->game == NDS_DP ? EG_DP : s->game == NDS_PT ? EG_PT : EG_HGSS; }
     else {
         uint32_t ot = rd32(work + 0x0C);
         int shiny = ((ot & 0xFFFF) ^ (ot >> 16) ^ (pid >> 16) ^ (pid & 0xFFFF)) < 8;

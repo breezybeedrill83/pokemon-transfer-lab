@@ -7,7 +7,8 @@
  *             from the Box), Gen 4 -> Gen 5 (Poke Transfer)
  *   PC        items between two games of one generation (Gens 2-5)
  *   BOX       a Gen 3 game and the Pokemon Box (rewards in the gift box)
- *   MART      Gen 3-5 items for Watts; Watts typed in, or bought with a game's money
+ *   MART      Gen 3-5 items for Watts; Watts typed in, or bought with a game's money;
+ *             the Pokewalker's routes (HeartGold/SoulSilver)
  *
  * Picking a game: the Lab shows the ROM chosen for Cartridge A or B in the
  * Pocket's menu (core settings) and finds its save from the ROM's path, as
@@ -41,6 +42,7 @@
 #include "../../lib/box45.h"
 #include "../../lib/mgift.h"
 #include "../../lib/mart.h"
+#include "../../lib/walker.h"
 
 /* ---------------------------------------------------------------- WORK layout */
 #define SAVE_A   (WORK + 0x000000)       /* up to 512 KiB each */
@@ -1688,6 +1690,99 @@ static void run_mart_buy(side *s)
     }
 }
 
+/* the Pokewalker's routes: every one open, its Pokemon and its items for Watts */
+static void run_walker(side *s)
+{
+    static int route;
+    int cur = 0, dirty = 0, warned = 0;
+    const char *const HELP = "A BUY   START SAVE   B BACK";
+    status(HELP);
+    for (;;) {
+        const walker_route *R = walker_get(route);
+        char b[12];
+        title_bar("POKEWALKER");
+        fill(1, 0, COLS, attr(C_WHITE, C_BG));
+        fill(2, 0, COLS, attr(C_WHITE, C_BLUE));
+        put(2, 1, s->name, attr(C_WHITE, C_BLUE));
+        put(2, COLS - 1 - slen("TO THE BAG"), cur < WALKER_MONS ? "TO THE BOX" : "TO THE BAG", attr(C_WHITE, C_BLUE));
+        fill(3, 0, COLS, attr(C_YELLOW, C_PANEL));
+        put(3, 1, join(line1, "< ", R->name, " >"), attr(C_YELLOW, C_PANEL));
+        put(3, COLS - 1 - slen(join(line2, numstr((uint32_t)route + 1, b), "/27", 0)), line2, attr(C_YELLOW, C_PANEL));
+        fill(4, 0, COLS, attr(C_WHITE, C_BG));
+        draw_watts(4, 1);
+        if (R->national) put(4, 20, "NATIONAL DEX ROUTE", attr(walker_has_national(&s->nds) ? C_GREY : C_PINK, C_BG));
+        fill(6, 0, COLS, attr(C_GREY, C_BG)); put(6, 1, "POKEMON", attr(C_LBLUE, C_BG)); put(6, 22, "LEVEL", attr(C_GREY, C_BG)); put(6, 32, "PRICE", attr(C_GREY, C_BG));
+        fill(14, 0, COLS, attr(C_GREY, C_BG)); put(14, 1, "ITEMS", attr(C_LBLUE, C_BG)); put(14, 22, "HAVE", attr(C_GREY, C_BG)); put(14, 32, "PRICE", attr(C_GREY, C_BG));
+        for (int i = 0; i < WALKER_MONS + WALKER_ITEMS; i++) {
+            int r = i < WALKER_MONS ? 7 + i : 9 + i;
+            const walker_mon *m = &R->mons[i < WALKER_MONS ? i : 0];
+            const walker_item *it = &R->items[i < WALKER_MONS ? 0 : i - WALKER_MONS];
+            uint32_t price = i < WALKER_MONS ? m->watts : it->watts;
+            uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(price <= watts ? C_WHITE : C_GREY, C_PANEL);
+            fill(r, 0, COLS, a);
+            if (i < WALKER_MONS) {
+                const char *nm = species_name(m->species);
+                put(r, 1, nm, a);
+                if (m->gender < 2 && m->species != 29 && m->species != 32) put(r, 2 + slen(nm), m->gender ? "F" : "M", a);
+                putnum(r, 22, m->level, a);
+            } else {
+                const char *nm = item_name(&s->items, it->item);
+                put(r, 1, nm, a);
+                if (it->move) put(r, 2 + slen(nm), move_name(it->move), a);
+                putnum(r, 22, (uint32_t)item_count(&s->items, it->item), a);
+            }
+            putnum(r, 32, price, a);
+        }
+        for (int r = 25; r < 34; r++) fill(r, 0, COLS, attr(C_WHITE, C_BG));
+        fill(34, 0, COLS, attr(C_GREY, C_BG));
+        put(34, 1, "UP/DOWN CHOOSE   LEFT/RIGHT ROUTE", attr(C_GREY, C_BG));
+        uint32_t p;
+        while (!(p = pressed())) ;
+        if (p & ~(uint32_t)B_B) warned = 0;
+        if (p & B_UP) cur = (cur + WALKER_MONS + WALKER_ITEMS - 1) % (WALKER_MONS + WALKER_ITEMS);
+        if (p & B_DOWN) cur = (cur + 1) % (WALKER_MONS + WALKER_ITEMS);
+        if (p & (B_LEFT | B_L)) route = (route + WALKER_ROUTES - 1) % WALKER_ROUTES;
+        if (p & (B_RIGHT | B_R)) route = (route + 1) % WALKER_ROUTES;
+        if (p & B_A) {
+            if (R->national && !walker_has_national(&s->nds)) {
+                say("FAILURE: NATIONAL DEX REQUIRED", 0, 0);
+            } else if (cur < WALKER_MONS) {
+                const walker_mon *m = &R->mons[cur];
+                if (m->watts > watts) show_error("NOT ENOUGH WATTS");
+                else {
+                    ask_box(join(line1, "BUY ", species_name(m->species), "?"), join(line2, "IT COSTS ", numstr(m->watts, b), " W."));
+                    if (yes_no()) {
+                        uint32_t d = today();
+                        int bx = 0, sl = 0, e = walker_give(&s->nds, m, seed() ^ (IO_FRAMES << 9), (int)(d >> 16), (int)((d >> 8) & 0xFF), (int)(d & 0xFF), &bx, &sl);
+                        if (e) show_error(e == NDS_X_FULL ? "EVERY BOX IS FULL" : "COULDN'T MAKE THAT ONE");
+                        else {
+                            watts -= m->watts; dirty = 1;
+                            if (is_shiny(s, bx, sl)) say("* * *  A SHINY ONE!  * * *", 0, 0);
+                            say(join(line1, species_name(m->species), " CAME BACK FROM", 0), "THE POKEWALKER!", join(line2, "IT'S IN BOX ", numstr((uint32_t)bx + 1, b), "."));
+                        }
+                    }
+                }
+            } else {
+                const walker_item *it = &R->items[cur - WALKER_MONS];
+                int room = item_room(&s->items, it->item), can = (int)(watts / it->watts);
+                if (!room) show_error("NO ROOM FOR THAT ONE");
+                else if (!can) show_error("NOT ENOUGH WATTS");
+                else {
+                    int q = ask_count(item_name(&s->items, it->item), it->watts, can < room ? can : room);
+                    if (q && !item_add(&s->items, it->item, q)) { watts -= (uint32_t)q * it->watts; dirty = 1; }
+                }
+            }
+            status(dirty ? "START TO SAVE   B BACK" : HELP);
+        }
+        if (p & B_START) status(save_with_watts(s, &dirty) ? "SAVED" : "NOT SAVED: START AGAIN");
+        if (p & B_B) {
+            if ((dirty || watts != watts_saved) && !warned) { status("NOT SAVED: B AGAIN TO LEAVE"); warned = 1; continue; }
+            watts = watts_saved;
+            return;
+        }
+    }
+}
+
 /* a game's money into Watts */
 static void run_mart_money(side *s)
 {
@@ -2148,18 +2243,18 @@ static const char *box_for(side *b, int gen)
 /* the Mart's own menu: what to do, then the game it's for */
 static void run_mart(void)
 {
-    static const char *const items[3] = { "BUY ITEMS", "ADD EARNED WATTS", "BUY WATTS WITH MONEY" };
-    static const char *const help[3] = { "FOR A GEN 3, 4 OR 5 GAME", "TYPE IN WATTS YOU'VE EARNED", "FROM ANY GAME, GENS 1 TO 5: $10 A WATT" };
+    static const char *const items[4] = { "BUY ITEMS", "POKEWALKER ROUTES", "ADD EARNED WATTS", "BUY WATTS WITH MONEY" };
+    static const char *const help[4] = { "FOR A GEN 3, 4 OR 5 GAME", "FOR HEARTGOLD AND SOULSILVER", "TYPE IN WATTS YOU'VE EARNED", "FROM ANY GAME, GENS 1 TO 5: $10 A WATT" };
     int cur = 0;
     side *s = &SA;
     for (;;) {
         cls();
         title_bar("MART");
         draw_watts(5, 12);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_BG);
-            fill(10 + i * 3, 8, 24, a);
-            put(10 + i * 3, 10, items[i], a);
+            fill(9 + i * 3, 8, 24, a);
+            put(9 + i * 3, 10, items[i], a);
         }
         put(21, 20 - slen(help[cur]) / 2, help[cur], attr(C_LBLUE, C_BG));
         put(25, 3, "ONE POOL FOR EVERY GENERATION, AND", attr(C_GREY, C_BG));
@@ -2167,16 +2262,17 @@ static void run_mart(void)
         status("UP/DOWN CHOOSE   A START   B BACK");
         uint32_t p;
         while (!(p = pressed())) ;
-        if (p & B_UP) cur = (cur + 2) % 3;
-        if (p & B_DOWN) cur = (cur + 1) % 3;
+        if (p & B_UP) cur = (cur + 3) % 4;
+        if (p & B_DOWN) cur = (cur + 1) % 4;
         if (p & B_B) return;
         if (!(p & B_A)) continue;
-        if (cur == 1) { run_mart_enter(); continue; }
-        if (pick(s, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, cur ? "A GAME TO PAY" : "A GEN 3-5 GAME", 0, 1)) continue;
+        if (cur == 2) { run_mart_enter(); continue; }
+        if (pick(s, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, cur == 3 ? "A GAME TO PAY" : cur ? "HEARTGOLD/SOULSILVER" : "A GEN 3-5 GAME", 0, 1)) continue;
         if (!cur && s->gen < 3) { show_error("THE MART IS FOR GEN 3 TO 5 GAMES"); continue; }
+        if (cur == 1 && (s->kind != K_NDS || s->nds.game != NDS_HGSS)) { show_error("ONLY HEARTGOLD AND SOULSILVER HAVE IT"); continue; }
         dbg("loaded\n");
         cls();
-        if (cur) run_mart_money(s); else run_mart_buy(s);
+        if (cur == 3) run_mart_money(s); else if (cur) run_walker(s); else run_mart_buy(s);
     }
 }
 

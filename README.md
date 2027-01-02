@@ -118,6 +118,8 @@ Gen 1 arrives with full HP. `tools/gbtool.c` and `test/run_gb_tests.py`.
 
 `lib/mart.c`. The pool is `/Saves/gba/common/Pokemon Transfer Lab Watts.ptw`: two records written in turn, so a write cut short leaves the other. Gen 4 sells Battle Revolution's items (12 Poke Coupons a Watt), Gen 3 Pokemon XD's plus Leftovers and Double Team (75 Coupons = 8 W; TMs 4 a Watt), Gen 5 Dream Radar's at the Lab's own prices. Items go to the Gen 3 item PC (TMs and Berries to FireRed/LeafGreen's TM Case and Berry Pouch, once the game has given them) or the Gen 4-5 bag. START writes the game first, then the pool. `test/mart_test.c` needs no saves and runs in CI.
 
+**Pokewalker routes** (`lib/walker.c`, HeartGold/SoulSilver): all 27 routes, event ones included, are open. Each sells its six Pokemon and ten items for Watts; the twelve that need the National Dex in the game refuse a save without it. Pokemon are made by the game's own rules (PID, IVs, moves, met data: checked with PKHeX, all legal), except that one in 8192 is shiny, which the real Pokewalker never gives, so those fail a legality check. Tables: `tools/gen_walker_tables.py`; `test/walker_test.c`.
+
 ## Item PC
 
 `lib/items.c` moves items between two games of one generation (Gens 2-5).

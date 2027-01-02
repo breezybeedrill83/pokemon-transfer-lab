@@ -55,6 +55,37 @@ if (cmd == "verify") {
         if (pk is PK1 p1) { var c = p1.ConvertToPK2(); Console.WriteLine($"{b+1}:{s+1}:{Hex(c.Data[..32])}:{Hex(c.OriginalTrainerTrash)}:{Hex(c.NicknameTrash)}"); }
         else if (pk is PK2 p2) { var c = p2.ConvertToPK1(); Console.WriteLine($"{b+1}:{s+1}:{Hex(c.Data[..33])}:{Hex(c.OriginalTrainerTrash)}:{Hex(c.NicknameTrash)}"); }
     }
+} else if (cmd == "walker") {
+    // data for lib/walker_tables.h: every Pokewalker encounter, and its species' names in each language
+    var encs = EncounterStatic4Pokewalker.GetAll(File.ReadAllBytes(args[1]));
+    var seen = new SortedSet<ushort>();
+    foreach (var e in encs) {
+        var pk = e.ConvertToPKM(new SimpleTrainerInfo(GameVersion.HG) { Language = 2 });
+        Console.WriteLine($"enc {(int)e.Course} {e.Species} {e.Level} {e.Gender} {pk.Move1} {pk.Move2} {pk.Move3} {pk.Move4} {pk.Move1_PP} {pk.Move2_PP} {pk.Move3_PP} {pk.Move4_PP} {pk.EXP}");
+        seen.Add(e.Species);
+    }
+    foreach (var s in seen) {
+        var pi = PersonalTable.HGSS[s];
+        Console.WriteLine($"sp {s} {pi.Gender} {pi.Ability1} {pi.Ability2} {pi.BaseFriendship}");
+        foreach (var l in new[] { 1, 2, 3, 4, 5, 7, 8 }) {
+            var pk = new PK4 { Language = l }; pk.NicknameTrash.Clear();
+            pk.Nickname = SpeciesName.GetSpeciesNameGeneration(s, l, 4);
+            Console.WriteLine($"name {s} {l} {Hex(pk.NicknameTrash)}");
+        }
+    }
+    var names = GameInfo.GetStrings("en").GetItemStrings(EntityContext.Gen4);
+    for (int i = 0; i < names.Length; i++) Console.WriteLine($"item {i} {names[i]}");
+} else if (cmd == "walkerdex") {
+    // walkerdex SAVE: would PKHeX's Pokedex change if every boxed Pokemon were registered again?
+    var sav = (SAV4)SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
+    var was = sav.General.ToArray();
+    for (int b = 0; b < sav.BoxCount; b++) for (int s = 0; s < sav.BoxSlotCount; s++) {
+        var pk = (PK4)sav.GetBoxSlotAtIndex(b, s);
+        if (pk.Species == 0) continue;
+        sav.Dex.SetDex(pk);
+        for (int k = 0; k < was.Length; k++) if (was[k] != sav.General[k]) { Console.WriteLine($"{pk.Species} gender {pk.Gender}: byte {k:X} {was[k]:X2} -> {sav.General[k]:X2}"); was[k] = sav.General[k]; }
+    }
+    Console.WriteLine("done");
 } else if (cmd == "bags") {
     // bags SAVE: each pouch (type offset capacity max) with its legal items and contents
     var sav = SaveUtil.GetSaveFile(File.ReadAllBytes(args[1]));
