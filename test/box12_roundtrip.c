@@ -1,4 +1,4 @@
-/* box12 round trip on a real Gen 1 or Gen 2 save: gcc -std=c99 -Ilib -o t12 test/box12_roundtrip.c lib/box12.c lib/gb.c; ./t12 in.sav out.sav */ lib/common.c
+/* box12 round trip on a real Gen 1 or Gen 2 save: gcc -std=c99 -Ilib -o t12 test/box12_roundtrip.c lib/box12.c lib/gb.c lib/common.c; ./t12 in.sav out.sav */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
