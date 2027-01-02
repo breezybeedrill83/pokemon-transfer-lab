@@ -1,0 +1,17 @@
+slot 10 0 /Assets/gba/common/FireRed.gba
+press 70 U
+press 78 U
+press 86 U
+shot 93
+press 97 A
+press 115 A
+shot 142
+press 146 A
+press 154 D
+press 162 A
+shot 170
+press 174 t
+shot 250
+press 254 A
+shot 262
+end 266

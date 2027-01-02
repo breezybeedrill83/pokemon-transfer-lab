@@ -7,6 +7,7 @@
  *             from the Box), Gen 4 -> Gen 5 (Poke Transfer)
  *   PC        items between two games of one generation (Gens 2-5)
  *   BOX       a Gen 3 game and the Pokemon Box (rewards in the gift box)
+ *   EVENT TICKETS  a game's event tickets, put into its save
  *   MART      Gen 3-5 items for Watts; Watts typed in, or bought with a game's money;
  *             the Pokewalker's routes (HeartGold/SoulSilver)
  *
@@ -43,6 +44,7 @@
 #include "../../lib/mgift.h"
 #include "../../lib/mart.h"
 #include "../../lib/walker.h"
+#include "../../lib/ticket.h"
 
 /* ---------------------------------------------------------------- WORK layout */
 #define SAVE_A   (WORK + 0x000000)       /* up to 512 KiB each */
@@ -65,7 +67,7 @@
 
 enum { SLOT_LAB = 1, SLOT_BANK = 2, SLOT_GBANK = 3, SLOT_NBANK = 4, SLOT_CART_A = 10, SLOT_CART_B = 11,
        SLOT_SAVE_A = 20, SLOT_SAVE_B = 21, SLOT_BACKUP = 30 };
-enum { M_TRADE, M_TRANSFER, M_PC, M_BOX, M_MART, M_GIFT };
+enum { M_TRADE, M_TRANSFER, M_PC, M_BOX, M_TICKET, M_MART, M_GIFT };
 
 /* ---------------------------------------------------------------- small libc */
 void *memcpy(void *d, const void *s, unsigned n) { uint8_t *a = d; const uint8_t *b = s; while (n--) *a++ = *b++; return d; }
@@ -92,6 +94,7 @@ static void fill(int row, int col, int n, uint16_t a)
 {
     for (int i = 0; i < n && col + i < COLS; i++) VRAM[row * COLS + col + i] = (uint16_t)(a | ' ');
 }
+static void cls_keep(void) { for (int r = 0; r < ROWS - 1; r++) fill(r, 0, COLS, attr(C_WHITE, C_BG)); }   /* all but the status line */
 static void cls(void) { for (int r = 0; r < ROWS; r++) fill(r, 0, COLS, attr(C_WHITE, C_BG)); }
 static int putnum(int row, int col, uint32_t v, uint16_t a)
 {
@@ -2020,31 +2023,32 @@ static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
 /* ---------------------------------------------------------------- menus */
 static int menu(void)
 {
-    static const char *const items[6] = { "TRADE", "TRANSFER", "PC", "BOX", "MART", "MYSTERY GIFT" };
-    static const char *const help[6] = {
+    static const char *const items[7] = { "TRADE", "TRANSFER", "PC", "BOX", "EVENT TICKETS", "MART", "MYSTERY GIFT" };
+    static const char *const help[7] = {
         "TWO GAMES OF ONE GENERATION", "GEN 1-2, GEN 3 TO 4, GEN 4 TO 5",
         "ITEMS BETWEEN TWO GAMES", "A GAME AND ITS GENERATION'S BOX",
+        "ADD A GAME'S EVENT TICKETS TO ITS SAVE",
         "BUY GEN 3-5 ITEMS WITH WATTS",
         "GOLD/SILVER/CRYSTAL, OR CARRIE" };
     static int cur = 0;
     for (;;) {
         cls();
         title_bar(0);
-        put(6, 12, "SELECT A MODE", attr(C_YELLOW, C_BG));
-        for (int i = 0; i < 6; i++) {
+        put(5, 12, "SELECT A MODE", attr(C_YELLOW, C_BG));
+        for (int i = 0; i < 7; i++) {
             uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_BG);
-            fill(9 + i * 3, 12, 16, a);
-            put(9 + i * 3, 14, items[i], a);
-            if (i == M_BOX && gifts_waiting()) put(9 + i * 3, 21, "GIFT!", i == cur ? attr(C_RED, C_YELLOW) : attr(C_PINK, C_BG));
+            fill(8 + i * 3, 12, 16, a);
+            put(8 + i * 3, 14, items[i], a);
+            if (i == M_BOX && gifts_waiting()) put(8 + i * 3, 21, "GIFT!", i == cur ? attr(C_RED, C_YELLOW) : attr(C_PINK, C_BG));
         }
-        put(27, 20 - slen(help[cur]) / 2, help[cur], attr(C_LBLUE, C_BG));
+        put(28, 20 - slen(help[cur]) / 2, help[cur], attr(C_LBLUE, C_BG));
         put(30, 6, "GENERATIONS 1 TO 5", attr(C_GREY, C_BG));
         if (watts_state == BANK_OK) draw_watts(32, 6);
         status("UP/DOWN CHOOSE   A START");
         for (;;) {
             uint32_t p = pressed();
-            if (p & B_UP) { cur = (cur + 5) % 6; break; }
-            if (p & B_DOWN) { cur = (cur + 1) % 6; break; }
+            if (p & B_UP) { cur = (cur + 6) % 7; break; }
+            if (p & B_DOWN) { cur = (cur + 1) % 7; break; }
             if (p & B_A) return cur;
         }
     }
@@ -2240,6 +2244,52 @@ static const char *box_for(side *b, int gen)
     return 0;
 }
 
+/* the event tickets of one game: what its save has, and A to add one */
+static void run_tickets(side *s)
+{
+    ticket_save ts = { s->kind == K_GB ? &s->gb : 0, s->kind == K_G3 ? s->g3 : 0, s->kind == K_NDS ? &s->nds : 0 };
+    int n = ticket_count(&ts), cur = 0, dirty = 0, warned = 0;
+    status("A ADD IT   START SAVE   B BACK");
+    for (;;) {
+        cls_keep();
+        title_bar("EVENT TICKETS");
+        fill(2, 0, COLS, attr(C_WHITE, C_BLUE)); put(2, 1, s->name, attr(C_WHITE, C_BLUE));
+        put(5, 2, "TICKET", attr(C_GREY, C_BG)); put(5, 24, "STATUS", attr(C_GREY, C_BG));
+        for (int i = 0; i < n; i++) {
+            const ticket *k = ticket_get(&ts, i);
+            int st = ticket_state(&ts, k), r = 7 + i * 3;
+            uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_PANEL);
+            fill(r, 0, COLS, a);
+            put(r, 2, k->name, a);
+            put(r, 24, st == TICKET_YES ? "IN SAVE" : st == TICKET_ITEM_ONLY ? "NOT ACTIVE" : "NOT IN SAVE", i == cur ? a : attr(st == TICKET_YES ? C_MINT : st ? C_YELLOW : C_GREY, C_PANEL));
+            put(r + 1, 2, k->where, attr(C_LBLUE, C_BG));
+        }
+        put(34, 1, "UP/DOWN CHOOSE", attr(C_GREY, C_BG));
+        uint32_t p;
+        while (!(p = pressed())) ;
+        if (p & ~(uint32_t)B_B) warned = 0;
+        if (p & B_UP) cur = (cur + n - 1) % n;
+        if (p & B_DOWN) cur = (cur + 1) % n;
+        if (p & B_A) {
+            const ticket *k = ticket_get(&ts, cur);
+            if (ticket_state(&ts, k) == TICKET_YES) status("THIS SAVE ALREADY HAS IT");
+            else if (ticket_add(&ts, k)) status("NO ROOM IN THE KEY ITEMS POCKET");
+            else { dirty = 1; status("ADDED: START TO SAVE"); }
+        }
+        if (p & B_START) {
+            if (!dirty) { status("NOTHING TO SAVE"); continue; }
+            status("SAVING...");
+            int e = write_side(s);
+            if (e) { save_failed(e); status("NOT SAVED: START AGAIN"); }
+            else { dirty = 0; status("SAVED"); dbg("saved\n"); }
+        }
+        if (p & B_B) {
+            if (dirty && !warned) { status("NOT SAVED: B AGAIN TO LEAVE"); warned = 1; continue; }
+            return;
+        }
+    }
+}
+
 /* the Mart's own menu: what to do, then the game it's for */
 static void run_mart(void)
 {
@@ -2297,6 +2347,15 @@ int main(void)
             { const char *why = box_for(r, l->gen); if (why) { show_error_wait(why); continue; } }
             dbg("loaded\n");
             run_mons(mode, l, r);
+            continue;
+        }
+        if (mode == M_TICKET) {
+            if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "A GAME FOR THE TICKET", 0, 1)) continue;
+            ticket_save ts = { l->kind == K_GB ? &l->gb : 0, l->kind == K_G3 ? l->g3 : 0, l->kind == K_NDS ? &l->nds : 0 };
+            if (!ticket_count(&ts)) { show_error("THAT GAME HAD NO EVENT TICKETS"); continue; }
+            dbg("loaded\n");
+            cls();
+            run_tickets(l);
             continue;
         }
         if (mode == M_MART) {
