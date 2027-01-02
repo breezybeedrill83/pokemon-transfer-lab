@@ -8,6 +8,7 @@ An Analogue Pocket core styled after Pokémon Stadium 2's Pokémon Lab, for movi
 | Transfer | Gen 1 ↔ Gen 2 (Time Capsule rules), Gen 3 → 4 (Pal Park rules, also from the Box), Gen 4 → 5 (Poké Transfer rules). Pokémon that can't go stay and the reason is shown. |
 | PC | Items between two games of one generation, Gens 2-5: PC item storage in Gen 2-3, the bag in Gen 4-5. |
 | Box | A Gen 3 game and the Pokémon Box, with Pokémon Box's four reward Eggs in an easy-to-reach gift box. |
+| Mart | Gen 3-5 items for Watts. The Watts are one pool for every generation: type in what you've earned, or buy them with any Gen 1-5 game's money ($10 a Watt). Pikachu 2 GS in Mystery Gift spends from it too. |
 
 The libraries are written to run on the core's soft CPU (no heap, no libc). Every save library and every cross-generation conversion is checked against PKHeX, built from source, on real saves (see the test sections below).
 
@@ -112,6 +113,10 @@ Gen 1 arrives with full HP. `tools/gbtool.c` and `test/run_gb_tests.py`.
 `lib/summary.c`: press X on a Pokemon in any panel to see its summary, on three pages (Left/Right or L/R): **Info** (nickname, species and Pokedex number, gender, shiny, level, OT name and gender, trainer ID, held item, nature, ability, EXP, friendship or egg cycles, ball, met level and date, origin game, language, Pokerus, fateful encounter), **Stats** (the six stats worked out with the games' formulas, nature raise/lower marked, IVs or Gen 1-2 DVs, EVs or stat experience) and **Moves** (PP now/max, PP Ups). Up/Down go to the previous/next Pokemon in the box, B goes back. Works for Gens 1-5 and the Pokemon Box bank. `tools/sumtool.c` prints the same data; `test/run_summary_tests.py` compares it with PKHeX for every boxed Pokemon in the test saves (24 saves, all identical apart from glyphs the screen font can't show). Simulated: `core/sim/scripts/runsum.txt` (Emerald and Diamond).
 
 **Cartridges (Gens 1–3, simulated only):** on the cartridge screen, SELECT uses the real cartridge in the Pocket's slot (Red/Blue/Yellow, Gold/Silver/Crystal, Ruby/Sapphire/Emerald/FireRed/LeafGreen). It is backed up first and checked again before writing (nothing is written if it changed). The cartridge is written before the SD card game, and Gen 3 Flash is rewritten only in the save slot the game isn't using. `core/rtl/cart_bus.sv` (pin timing), `core/sw/cart.c` (MBC and Flash), `core/sim/cart_model.h` (simulated cartridges). Details and results: [docs/cartridge.md](docs/cartridge.md). Not yet run on a Pocket.
+
+## Mart
+
+`lib/mart.c`. The pool is `/Saves/gba/common/Pokemon Transfer Lab Watts.ptw`: two records written in turn, so a write cut short leaves the other. Gen 4 sells Battle Revolution's items (12 Poke Coupons a Watt), Gen 3 Pokemon XD's plus Leftovers and Double Team (75 Coupons = 8 W; TMs 4 a Watt), Gen 5 Dream Radar's at the Lab's own prices. Items go to the Gen 3 item PC (TMs and Berries to FireRed/LeafGreen's TM Case and Berry Pouch, once the game has given them) or the Gen 4-5 bag. START writes the game first, then the pool. `test/mart_test.c` needs no saves and runs in CI.
 
 ## Item PC
 

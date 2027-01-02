@@ -1,0 +1,32 @@
+slot 10 0 /Assets/gba/common/Emerald.gba
+press 70 U
+press 80 U
+shot 88
+press 92 A
+shot 102
+press 106 D
+press 112 A
+press 120 U
+press 126 U
+press 132 R
+press 138 U
+press 144 U
+press 150 U
+press 156 U
+press 162 U
+shot 170
+press 174 A
+shot 182
+press 186 A
+shot 200
+press 210 B
+press 220 D
+press 228 A
+press 246 A
+press 275 r
+shot 285
+press 290 A
+shot 300
+press 304 t
+shot 380
+end 385

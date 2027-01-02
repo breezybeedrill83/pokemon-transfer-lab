@@ -19,6 +19,8 @@ jobs:
           gcc -std=c99 -O2 -Wall -Ilib -o box12test test/box12_roundtrip.c lib/box12.c lib/gb.c
           gcc -std=c99 -O2 -Wall -Ilib -o box45test test/box45_roundtrip.c lib/box45.c lib/nds.c lib/xfer45.c lib/xfer34.c lib/g3.c
           gcc -std=c99 -O2 -Wall -Ilib -o mgtest test/mgift_test.c lib/mgift.c lib/gb.c
+          gcc -std=c99 -O2 -Wall -Ilib -o marttest test/mart_test.c lib/mart.c lib/items.c lib/mgift.c lib/g3.c lib/gb.c lib/nds.c
+          ./marttest
       - name: DS tool
         run: gcc -std=c99 -O2 -Wall -o ndstool tools/ndstool.c lib/nds.c lib/xfer45.c lib/xfer34.c lib/g3.c
       - name: GB tool

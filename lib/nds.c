@@ -329,6 +329,9 @@ int nds_commit(nds_save *s)
         /* the Pokedex (block 55 in BW, 54 in B2W2), for evolutions */
         if (s->game == NDS_B2W2) g5_seal(s->raw, 0x21400, 0x4DC, 0x218DE, L->table + 0x6C);
         else g5_seal(s->raw, 0x21600, 0x4D4, 0x21AD6, L->table + 0x6E);
+        /* badges and money (block 52), for the Mart */
+        if (s->game == NDS_B2W2) g5_seal(s->raw, 0x21100, 0xF0, 0x211F2, L->table + 0x68);
+        else g5_seal(s->raw, 0x21200, 0xEC, 0x212EE, L->table + 0x68);
         /* the table itself: CRC over its length, stored after it */
         {
             uint32_t chk = L->table + L->tablelen + 0xE;

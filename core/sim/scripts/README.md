@@ -15,6 +15,9 @@ saves where the script's ROM paths point (`/Assets/x/common/NAME.ext` ->
 | run34.txt | Pal Park Emerald -> Diamond, a box, save | Emerald, Diamond |
 | runpc.txt | Item PC Platinum -> HeartGold: 1, all, 10, save | Pt, HG |
 | runbox.txt | Box mode deposit, then Transfer from the Box to Diamond, save | LeafGreen, Diamond |
+| runmart1.txt | Mart: 250 W typed in, then 1,100 W bought with Emerald's money | Emerald |
+| runmart2.txt | Mart: items bought for Platinum, one refused for lack of Watts, save | Platinum, a pool with Watts (run runmart1 first) |
+| runpika.txt | Pikachu 2 GS, paid from the pool (999 W) | Gold, a pool with 999 W or more |
 
 Key letters: U D L R (pad), A B X Y, l r (shoulders), s (select), t (start).
 

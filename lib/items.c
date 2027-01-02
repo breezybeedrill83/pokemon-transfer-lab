@@ -175,6 +175,22 @@ int item_room(const item_store *st, uint16_t item)
     return pouch_len(st, k) < p->capacity ? p->max : 0;
 }
 
+static void give(item_store *dst, uint16_t item, int n)
+{
+    int k = pouch_for(dst, item), i = find(dst, k, item);
+    if (i >= 0) { uint16_t it, c; get(dst, k, i, &it, &c); set_count(dst, k, i, (uint16_t)(c + n)); }
+    else append(dst, k, item, (uint16_t)n);
+}
+
+int item_add(item_store *dst, uint16_t item, int n)
+{
+    if (pouch_for(dst, item) < 0) return ITEM_ERR_NOT_HERE;
+    if (n < 1 || item_room(dst, item) < n) return ITEM_ERR_FULL;
+    give(dst, item, n);
+    touch(dst);
+    return ITEM_OK;
+}
+
 int item_move(item_store *src, uint16_t item, int n, item_store *dst)
 {
     int have = item_count(src, item), room, k, i, left;
@@ -187,11 +203,7 @@ int item_move(item_store *src, uint16_t item, int n, item_store *dst)
     if (n > have) n = have;
     if (n > room) n = room;
 
-    /* give */
-    k = pouch_for(dst, item);
-    i = find(dst, k, item);
-    if (i >= 0) { uint16_t it, c; get(dst, k, i, &it, &c); set_count(dst, k, i, (uint16_t)(c + n)); }
-    else append(dst, k, item, (uint16_t)n);
+    give(dst, item, n);
     /* take (from wherever the source keeps it) */
     for (left = n, k = 0; k < src->npouch && left; k++) {
         i = find(src, k, item);

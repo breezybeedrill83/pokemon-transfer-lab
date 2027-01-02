@@ -69,6 +69,7 @@ int mg_carrie(gb_save *s, uint32_t rnd, mg_result *r);
    no partner record; Mystery Gift must be unlocked, and an item can't come while
    one is waiting. */
 int mg_pikachu2(gb_save *s, int watts, mg_result *r);
+int mg_pikachu2_cost(int watts);              /* what that item costs: the Lab takes no more */
 uint8_t mg_pikachu2_item(int watts);          /* the item for that many Watts */
 
 /* The games clear "gifts today" themselves only while being played, once their
