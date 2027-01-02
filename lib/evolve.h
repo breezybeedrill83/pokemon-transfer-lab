@@ -23,6 +23,7 @@
 #include "gb.h"
 #include "g3.h"
 #include "nds.h"
+#include "common.h"
 
 #define EVO_MAX_LEARN 8
 
@@ -59,7 +60,5 @@ int evo_is_hm(int gen, int game_hgss, uint16_t move);
 /* caught, in a Gen 4 Pokedex */
 void nds_dex4(nds_save *s, uint16_t species, int gender, int lang);
 const char *move_name(uint16_t move);
-int evo_growth5(uint16_t species);
-int move_pp(int gen, uint16_t move);
 
 #endif

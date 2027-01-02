@@ -16,7 +16,7 @@ TOOL = os.path.join(ROOT, "evotool")
 if not PKC:
     print("set PKHEX_CHECK to the PKHeX checker"); sys.exit(0)
 subprocess.run(["gcc", "-std=c99", "-O2", "-Wall", "-o", TOOL] + [os.path.join(ROOT, p) for p in (
-    "tools/evotool.c", "lib/evolve.c", "lib/gb.c", "lib/g3.c", "lib/nds.c", "lib/xfer34.c", "lib/xfer45.c")], check=True)
+    "tools/evotool.c", "lib/evolve.c", "lib/common.c", "lib/gb.c", "lib/g3.c", "lib/nds.c", "lib/xfer34.c", "lib/xfer45.c")], check=True)
 fails = 0
 def check(name, ok, info=""):
     global fails

@@ -1,5 +1,5 @@
 /* Pokewalker tests on a HeartGold/SoulSilver save (a copy):
-   gcc -std=c99 -Ilib -o walkertest test/walker_test.c lib/walker.c lib/evolve.c lib/items.c lib/nds.c lib/g3.c lib/gb.c lib/xfer34.c lib/xfer45.c
+   gcc -std=c99 -Ilib -o walkertest test/walker_test.c lib/walker.c lib/evolve.c lib/items.c lib/nds.c lib/g3.c lib/gb.c lib/xfer34.c lib/xfer45.c lib/common.c
    ./walkertest SAVE OUT SEED    empties the boxes, adds all 162 Pokemon three times, writes OUT
                                  (then `pkc legal OUT 1 2 ...` and `pkc walkerdex OUT`) */
 #include <stdio.h>

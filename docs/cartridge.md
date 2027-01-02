@@ -2,7 +2,7 @@
 
 The Lab can use the real Pokémon cartridge in the Pocket's slot as one of the
 two games: on the "Choose cartridge" screen, press **SELECT**. Only one side can
-be the cartridge (there is one slot). It works in Trade, Transfer, PC and Box.
+be the cartridge (there is one slot). It works in Trade, Transfer, Item PC and Box.
 
 | Games | Cartridge | Save |
 |---|---|---|

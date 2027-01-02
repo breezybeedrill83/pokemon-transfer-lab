@@ -1,6 +1,6 @@
 /* Mart tests: the Watts file, both shops, and every game's money. Needs no
    saves: it builds small blank ones (not playable) for each game.
-   gcc -std=c99 -Ilib -o marttest test/mart_test.c lib/mart.c lib/items.c lib/mgift.c lib/g3.c lib/gb.c lib/nds.c
+   gcc -std=c99 -Ilib -o marttest test/mart_test.c lib/mart.c lib/items.c lib/mgift.c lib/g3.c lib/gb.c lib/nds.c lib/common.c
    ./marttest [EMERALD.sav] [-o FOLDER]      -o also writes the blank saves, for core/sim */
 #include <stdio.h>
 #include <string.h>
@@ -119,8 +119,11 @@ int main(int argc, char **argv)
         check("over the limit refused", N[g], item_add(&st, m[0].item, room + 1) == ITEM_ERR_FULL && item_count(&st, m[0].item) == 2);
         check("up to the limit", N[g], !item_add(&st, m[0].item, room) && !item_room(&st, m[0].item));
     }
-    /* Pikachu 2 takes the item's price, not the dial */
-    check("cost", "pikachu 2", mg_pikachu2_cost(650) == 600 && mg_pikachu2_cost(999) == 999 && mg_pikachu2_cost(50) == 1);
+    {   /* Pikachu 2's gifts: each price buys that gift */
+        uint8_t it = 0; int i, w, last = 0;
+        for (i = 0; (w = mg_pikachu2_gift(i, &it)) != 0; i++) { check("gift", "pikachu 2", mg_pikachu2_item(w) == it && w > last); last = w; }
+        check("eleven gifts", "pikachu 2", i == 11 && last == 999);
+    }
 
     if (real) {                                            /* a real save: only the money changes */
         FILE *o = fopen(real, "rb"); size_t n = o ? fread(raw, 1, 0x20000, o) : 0; if (o) fclose(o);

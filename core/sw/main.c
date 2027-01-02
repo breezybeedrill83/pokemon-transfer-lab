@@ -5,11 +5,11 @@
  *   TRADE     two games of one generation (a Gen 3 game may trade with the Box)
  *   TRANSFER  Gen 1 <-> Gen 2 (Time Capsule), Gen 3 -> Gen 4 (Pal Park, also
  *             from the Box), Gen 4 -> Gen 5 (Poke Transfer)
- *   PC        items between two games of one generation (Gens 2-5)
+ *   ITEM PC   items between two games of one generation (Gens 2-5)
  *   BOX       a Gen 3 game and the Pokemon Box (rewards in the gift box)
  *   EVENT TICKETS  a game's event tickets, put into its save
- *   MART      Gen 3-5 items for Watts; Watts typed in, or bought with a game's money;
- *             the Pokewalker's routes (HeartGold/SoulSilver)
+ *   MART      a game's own shop, paid in Watts: Gen 3-5 items, Pikachu 2's gifts (Gen 2),
+ *             Pokewalker routes (HeartGold/SoulSilver); Watts typed in, or bought with money
  *
  * Picking a game: the Lab shows the ROM chosen for Cartridge A or B in the
  * Pocket's menu (core settings) and finds its save from the ROM's path, as
@@ -183,6 +183,17 @@ static const char *file_name(const char *path)
     return n;
 }
 
+/* B: 1 to leave. With changes not saved it takes a second B in a row: any other
+   button clears *warned (KEY_SINCE) */
+static int may_leave(int unsaved, int *warned)
+{
+    if (!unsaved || *warned) return 1;
+    status("NOT SAVED: B AGAIN TO LEAVE");
+    *warned = 1;
+    return 0;
+}
+#define KEY_SINCE(p, warned) do { if ((p) & ~(uint32_t)B_B) (warned) = 0; } while (0)
+
 static uint32_t today(void) { return IO_DATE; }
 
 /* ---------------------------------------------------------------- one side */
@@ -332,132 +343,106 @@ static int open_backup(const side *s, uint32_t size)
     return file_cmd(CMD_OPEN_FILE, SLOT_BACKUP, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, size);
 }
 
-/* the Box bank: its own file, opened by path (no file is lost or overwritten if
-   it can't be read: Box mode is turned off instead) */
+/* ---------------------------------------------------------------- the Lab's own files */
+/* the Boxes and the Watts: opened by path, made if they aren't there. One that
+   is damaged is left alone and not used. */
 enum { BANK_NONE, BANK_OK, BANK_DAMAGED };
-static int bank_state;
-static const char *const BANK_PATHS[2] = {
-    "/Saves/ptlab/common/Pokemon Box.ptb",
-    "/Saves/gba/common/Pokemon Transfer Lab Box.ptb",
-};
-static void open_bank(void)
+typedef struct {
+    int slot;
+    uint8_t *at;
+    uint32_t size;
+    int state, gen;
+    char path[64];
+} own_file;
+enum { F_BOX3, F_BOX12, F_BOX45, F_WATTS };
+/* the Watts share the Gen 4-5 Box's data slot: every write opens its file first */
+static own_file files[4] = {
+    { SLOT_BANK, BANK, BOX3_FILE_SIZE, 0, 3, "" }, { SLOT_GBANK, GBANK, BOX12_FILE_SIZE, 0, 0, "" },
+    { SLOT_NBANK, NBANK, BOX45_FILE_SIZE, 0, 0, "" }, { SLOT_NBANK, WATTS, WATTS_FILE_SIZE, 0, 0, "" } };
+static uint32_t watts_saved, watts;      /* in the file; on the screen (with purchases not saved yet) */
+
+static int file_bad(int f)
 {
-    bank_state = BANK_NONE;
-    for (int i = 0; i < 2; i++) {
-        scpy(BKPATH, BANK_PATHS[i]);
-        int r = file_cmd(CMD_OPEN_FILE, SLOT_BANK, BKPATH, OPEN_EXISTING, 0);
-        if (r == 0) {
-            if (file_cmd(CMD_READ, SLOT_BANK, BANK, BOX3_FILE_SIZE, 0) || box3_check(BANK)) {
-                bank_state = BANK_DAMAGED;          /* left alone */
-                return;
-            }
-            bank_state = BANK_OK;
-            return;
-        }
-        if (r == 3) {                               /* not there: a new, empty Box */
-            if (file_cmd(CMD_OPEN_FILE, SLOT_BANK, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, BOX3_FILE_SIZE)) continue;
-            box3_init(BANK);
-            box3_seal(BANK);
-            if (file_cmd(CMD_WRITE, SLOT_BANK, BANK, BOX3_FILE_SIZE, 0)) continue;
-            bank_state = BANK_OK;
-            return;
-        }
+    switch (f) {
+    case F_BOX3:  return box3_check(BANK);
+    case F_BOX12: return box12_check(GBANK, files[f].gen);
+    case F_BOX45: return box45_check(NBANK, files[f].gen);
+    }
+    return watts_read(WATTS, &watts_saved);
+}
+static void file_new(int f)
+{
+    switch (f) {
+    case F_BOX3:  box3_init(BANK); box3_seal(BANK); break;
+    case F_BOX12: box12_init(GBANK, files[f].gen); break;
+    case F_BOX45: box45_init(NBANK, files[f].gen); break;
+    default:      watts_init(WATTS, 0); watts_saved = 0;
     }
 }
+/* paths: where it may be, best place first. BANK_OK, _DAMAGED, or _NONE */
+static int open_own(int f, int gen, const char *const *paths, int n)
+{
+    own_file *o = &files[f];
+    o->state = BANK_NONE; o->gen = gen;
+    for (int i = 0; i < n; i++) {                    /* one that's there already, wherever it is */
+        scpy(o->path, paths[i]); scpy(BKPATH, paths[i]);
+        int r = file_cmd(CMD_OPEN_FILE, o->slot, BKPATH, OPEN_EXISTING, 0);
+        if (r == 0) return o->state = file_cmd(CMD_READ, o->slot, o->at, o->size, 0) || file_bad(f) ? BANK_DAMAGED : BANK_OK;
+        /* 3 not there, 4 a folder the Pocket refuses. Anything else is no clear
+           answer, so nothing new is made (but in ptlab, which may be refused) */
+        if (r != 3 && r != 4 && paths[i][7] != 'p') return BANK_NONE;
+    }
+    for (int i = 0; i < n; i++) {
+        scpy(o->path, paths[i]); scpy(BKPATH, paths[i]);
+        if (file_cmd(CMD_OPEN_FILE, o->slot, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, o->size)) continue;
+        file_new(f);
+        if (file_cmd(CMD_WRITE, o->slot, o->at, o->size, 0)) continue;
+        return o->state = BANK_OK;
+    }
+    return BANK_NONE;
+}
+/* n bytes of it from off, back into its file; 0 if fine */
+static int write_own(int f, uint32_t off, uint32_t n)
+{
+    own_file *o = &files[f];
+    if (o->state != BANK_OK) return 1;
+    scpy(BKPATH, o->path);                          /* the slot may hold another file by now */
+    return file_cmd(CMD_OPEN_FILE, o->slot, BKPATH, OPEN_EXISTING, 0) || file_cmd(CMD_WRITE, o->slot, o->at + off, n, off);
+}
 
-/* the Gen 1 or Gen 2 Box: its own file, opened when it's chosen */
-static int gbank_state, gbank_gen;
-static char gbank_path[64];
+static void open_bank(void)
+{
+    static const char *const P[2] = { "/Saves/ptlab/common/Pokemon Box.ptb", "/Saves/gba/common/Pokemon Transfer Lab Box.ptb" };
+    open_own(F_BOX3, 3, P, 2);
+}
 static int open_gbank(int gen)
 {
     static const char *const P1[2] = { "/Saves/ptlab/common/Pokemon Box Gen 1.ptb", "/Saves/gb/common/Pokemon Transfer Lab Box Gen 1.ptb" };
     static const char *const P2[2] = { "/Saves/ptlab/common/Pokemon Box Gen 2.ptb", "/Saves/gbc/common/Pokemon Transfer Lab Box Gen 2.ptb" };
-    const char *const *P = gen == 1 ? P1 : P2;
-    gbank_state = BANK_NONE; gbank_gen = gen;
-    for (int i = 0; i < 2; i++) {
-        scpy(gbank_path, P[i]); scpy(BKPATH, P[i]);
-        int r = file_cmd(CMD_OPEN_FILE, SLOT_GBANK, BKPATH, OPEN_EXISTING, 0);
-        if (r == 0) {
-            if (file_cmd(CMD_READ, SLOT_GBANK, GBANK, BOX12_FILE_SIZE, 0) || box12_check(GBANK, gen)) return gbank_state = BANK_DAMAGED;
-            return gbank_state = BANK_OK;
-        }
-        if (r == 3) {
-            if (file_cmd(CMD_OPEN_FILE, SLOT_GBANK, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, BOX12_FILE_SIZE)) continue;
-            box12_init(GBANK, gen);
-            if (file_cmd(CMD_WRITE, SLOT_GBANK, GBANK, BOX12_FILE_SIZE, 0)) continue;
-            return gbank_state = BANK_OK;
-        }
-    }
-    return gbank_state;
+    return open_own(F_BOX12, gen, gen == 1 ? P1 : P2, 2);
 }
-
-/* the Gen 4 or Gen 5 Box: its own file in the nds folder, opened when it's chosen */
-static int nbank_state;
-static char nbank_path[64];
 static int open_nbank(int gen)
 {
-    nbank_state = BANK_NONE;
-    scpy(nbank_path, gen == 4 ? "/Saves/nds/common/Pokemon Transfer Lab Box Gen 4.ptb" : "/Saves/nds/common/Pokemon Transfer Lab Box Gen 5.ptb");
-    scpy(BKPATH, nbank_path);
-    int r = file_cmd(CMD_OPEN_FILE, SLOT_NBANK, BKPATH, OPEN_EXISTING, 0);
-    if (r == 0) {
-        if (file_cmd(CMD_READ, SLOT_NBANK, NBANK, BOX45_FILE_SIZE, 0) || box45_check(NBANK, gen)) return nbank_state = BANK_DAMAGED;
-        return nbank_state = BANK_OK;
-    }
-    if (r == 3) {
-        scpy(BKPATH, nbank_path);
-        if (file_cmd(CMD_OPEN_FILE, SLOT_NBANK, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, BOX45_FILE_SIZE)) return nbank_state;
-        box45_init(NBANK, gen);
-        if (file_cmd(CMD_WRITE, SLOT_NBANK, NBANK, BOX45_FILE_SIZE, 0)) return nbank_state;
-        return nbank_state = BANK_OK;
-    }
-    return nbank_state;
+    static const char *const P4[1] = { "/Saves/nds/common/Pokemon Transfer Lab Box Gen 4.ptb" }, *const P5[1] = { "/Saves/nds/common/Pokemon Transfer Lab Box Gen 5.ptb" };
+    return open_own(F_BOX45, gen, gen == 4 ? P4 : P5, 1);
 }
-
-/* the Watts: one pool for every generation, in a file of its own. It shares the
-   Gen 4-5 Box's data slot (both are opened by path before every write), so the
-   FPGA side needs no new slot. */
-static int watts_state;
-static uint32_t watts_saved, watts;      /* in the file; on the screen (with purchases not saved yet) */
-static char watts_path[64];
 static void open_watts(void)
 {
     static const char *const P[4] = {
         "/Saves/gba/common/Pokemon Transfer Lab Watts.ptw", "/Saves/gbc/common/Pokemon Transfer Lab Watts.ptw",
         "/Saves/nds/common/Pokemon Transfer Lab Watts.ptw", "/Saves/gb/common/Pokemon Transfer Lab Watts.ptw" };
-    watts_state = BANK_NONE; watts_saved = watts = 0;
-    for (int i = 0; i < 4; i++) {                    /* one that's there already, wherever it is */
-        scpy(watts_path, P[i]); scpy(BKPATH, P[i]);
-        int r = file_cmd(CMD_OPEN_FILE, SLOT_NBANK, BKPATH, OPEN_EXISTING, 0);
-        if (r == 3 || r == 4) continue;              /* not there, or no such folder */
-        if (r) return;                               /* no clear answer: make nothing new */
-        if (file_cmd(CMD_READ, SLOT_NBANK, WATTS, WATTS_FILE_SIZE, 0) || watts_read(WATTS, &watts_saved)) {
-            watts_state = BANK_DAMAGED;              /* left alone */
-            return;
-        }
-        watts = watts_saved;
-        watts_state = BANK_OK;
-        return;
-    }
-    for (int i = 0; i < 4; i++) {
-        scpy(watts_path, P[i]); scpy(BKPATH, P[i]);
-        if (file_cmd(CMD_OPEN_FILE, SLOT_NBANK, BKPATH, OPEN_CREATE | OPEN_SET_SIZE, WATTS_FILE_SIZE)) continue;
-        watts_init(WATTS, 0);
-        if (file_cmd(CMD_WRITE, SLOT_NBANK, WATTS, WATTS_FILE_SIZE, 0)) continue;
-        watts_state = BANK_OK;
-        return;
-    }
+    watts_saved = 0;
+    open_own(F_WATTS, 0, P, 4);
+    watts = watts_saved;
 }
 /* the pool as shown, into the file; 0 if fine */
 static int save_watts(void)
 {
-    if (watts_state != BANK_OK) return 1;
+    if (files[F_WATTS].state != BANK_OK) return 1;
     if (watts == watts_saved) return 0;
-    scpy(BKPATH, watts_path);
-    if (file_cmd(CMD_OPEN_FILE, SLOT_NBANK, BKPATH, OPEN_EXISTING, 0)) return 1;
     memcpy(WATTS + 0x100, WATTS, WATTS_FILE_SIZE);         /* so a failed write can be tried again */
     uint32_t at = watts_update(WATTS, watts);
-    if (file_cmd(CMD_WRITE, SLOT_NBANK, WATTS + at, WATTS_REC_SIZE, at)) { memcpy(WATTS, WATTS + 0x100, WATTS_FILE_SIZE); return 1; }
+    if (write_own(F_WATTS, at, WATTS_REC_SIZE)) { memcpy(WATTS, WATTS + 0x100, WATTS_FILE_SIZE); return 1; }
     watts_saved = watts;
     return 0;
 }
@@ -475,25 +460,9 @@ static int write_side(side *s)
         memcpy(CART_OLD, s->raw, s->size);
         return 0;
     }
-    if (s->kind == K_GBANK) {
-        if (gbank_state != BANK_OK) return 10;
-        box12_seal(GBANK);
-        scpy(BKPATH, gbank_path);                 /* the slot may hold the other generation's file */
-        if (file_cmd(CMD_OPEN_FILE, SLOT_GBANK, BKPATH, OPEN_EXISTING, 0)) return 10;
-        return file_cmd(CMD_WRITE, SLOT_GBANK, GBANK, BOX12_FILE_SIZE, 0) ? 10 : 0;
-    }
-    if (s->kind == K_NBANK) {
-        if (nbank_state != BANK_OK) return 10;
-        box45_seal(NBANK);
-        scpy(BKPATH, nbank_path);
-        if (file_cmd(CMD_OPEN_FILE, SLOT_NBANK, BKPATH, OPEN_EXISTING, 0)) return 10;
-        return file_cmd(CMD_WRITE, SLOT_NBANK, NBANK, BOX45_FILE_SIZE, 0) ? 10 : 0;
-    }
-    if (s->kind == K_BANK) {
-        if (bank_state != BANK_OK) return 10;
-        box3_seal(BANK);
-        return file_cmd(CMD_WRITE, SLOT_BANK, BANK, BOX3_FILE_SIZE, 0) ? 10 : 0;
-    }
+    if (s->kind == K_GBANK) { box12_seal(GBANK); return write_own(F_BOX12, 0, BOX12_FILE_SIZE) ? 10 : 0; }
+    if (s->kind == K_NBANK) { box45_seal(NBANK); return write_own(F_BOX45, 0, BOX45_FILE_SIZE) ? 10 : 0; }
+    if (s->kind == K_BANK) { box3_seal(BANK); return write_own(F_BOX3, 0, BOX3_FILE_SIZE) ? 10 : 0; }
     if (open_backup(s, s->size)) return 1;
     for (uint32_t off = 0; off < s->size; off += CHUNK_SIZE) {
         uint32_t n = s->size - off < CHUNK_SIZE ? s->size - off : CHUNK_SIZE;
@@ -1198,8 +1167,28 @@ static int is_shiny(side *p, int box, int slot)
 static int multi;
 static uint32_t marks[2];                    /* marked slots of each panel's box */
 
+/* what a panel's rows show, kept while only the cursor, the marks or the other
+   panel change: reading a box means decrypting 30 Pokemon */
+typedef struct { view v; int level, star; } row_info;
+static struct { side *of; int box; row_info row[30]; } panel[2];
+static void read_panel(int k, side *p)
+{
+    panel[k].of = p; panel[k].box = p->box;
+    for (int i = 0; i < nslots(p); i++) {
+        row_info *r = &panel[k].row[i];
+        summary o;
+        look(p, p->box, i, &r->v);
+        r->level = r->star = 0;
+        if (r->v.present && !r->v.gift && !r->v.bad && read_summary(p, p->box, i, &o)) {
+            r->star = shiny_of(p, &o);
+            if (!r->v.egg) r->level = o.level;
+        }
+    }
+}
+
 static void draw_panel(side *p, int col, int focus)
 {
+    if (panel[!!col].of != p || panel[!!col].box != p->box) read_panel(!!col, p);
     uint32_t mk = marks[col ? 1 : 0];
     uint16_t head = attr(C_WHITE, focus ? C_BLUE : C_GREY);
     fill(2, col, 20, head);
@@ -1214,8 +1203,8 @@ static void draw_panel(side *p, int col, int focus)
     for (int i = 0; i < 30; i++) {
         int row = 4 + i;
         if (i >= nslots(p)) { fill(row, col, 20, attr(C_GREY, C_BG)); continue; }
-        view v;
-        look(p, p->box, i, &v);
+        const row_info *in = &panel[!!col].row[i];
+        const view v = in->v;
         int sel = focus && i == p->cur, marked = (mk >> i) & 1;
         uint16_t a = sel ? (multi ? attr(C_WHITE, C_GREEN) : attr(C_BG, C_YELLOW))
                    : attr(marked ? C_MINT : v.present ? C_WHITE : C_GREY, C_PANEL);
@@ -1226,14 +1215,12 @@ static void draw_panel(side *p, int col, int focus)
         if (v.gift) { put(row, col + 3, "GIFT EGG", a); put(row, col + 15, "NEW", sel ? a : attr(C_PINK, C_PANEL)); continue; }
         const char *nm = v.egg ? "EGG" : species_name(v.species);
         putn(row, col + 3, nm, 11, a);
-        summary o;
-        int got = !v.bad && read_summary(p, p->box, i, &o);
-        if (got && shiny_of(p, &o)) {
+        if (in->star) {
             int n = slen(nm); if (n > 11) n = 11;
             put(row, col + 3 + n, "*", sel ? a : attr(C_YELLOW, C_PANEL));
         }
-        if (got && !v.egg && o.level > 0) {                 /* the level, at the right: L5, L51, L100 */
-            char lv[6]; lv[0] = 'L'; numstr((uint32_t)o.level, lv + 1);
+        if (in->level > 0) {                 /* the level, at the right: L5, L51, L100 */
+            char lv[6]; lv[0] = 'L'; numstr((uint32_t)in->level, lv + 1);
             put(row, col + 19 - slen(lv), lv, sel ? a : attr(C_LBLUE, C_PANEL));   /* a blank column before the next panel */
         }
         if (v.bad) put(row, col + 15, "BAD", attr(C_RED, C_PANEL));
@@ -1241,7 +1228,7 @@ static void draw_panel(side *p, int col, int focus)
     }
 }
 
-static void draw_mons(int mode, side *l, side *r, int focus)
+static void draw_mons_as_read(int mode, side *l, side *r, int focus)
 {
     static const char *const T[] = { "TRADE", "TRANSFER", "PC", "BOX" };
     title_bar(T[mode]);
@@ -1252,6 +1239,13 @@ static void draw_mons(int mode, side *l, side *r, int focus)
     if (multi) put(34, 1, "A MARK SEL ALL Y MARKED.. B STOP", attr(C_MINT, C_BG));
     else if (mode == M_TRANSFER) put(34, 1, "A MENU Y MULTI SEL SEND BOX START SAVE", attr(C_GREY, C_BG));
     else put(34, 1, "A MENU Y MULTI SEL WHOLE BOX START SAVE", attr(C_GREY, C_BG));
+}
+
+/* read again: after anything that may have changed a box */
+static void draw_mons(int mode, side *l, side *r, int focus)
+{
+    panel[0].of = panel[1].of = 0;
+    draw_mons_as_read(mode, l, r, focus);
 }
 
 static void show_error(const char *what)
@@ -1362,7 +1356,7 @@ static int confirm_release(const char *what, const char *count)
 
 static void run_mons(int mode, side *l, side *r)
 {
-    int focus = 0, dirty = 0;
+    int focus = 0, dirty = 0, warned = 0;
     int mark_box[2] = { l->box, r->box };
     multi = 0; marks[0] = marks[1] = 0;
     side *bank = r->kind == K_BANK ? r : l->kind == K_BANK ? l : 0;
@@ -1374,6 +1368,8 @@ static void run_mons(int mode, side *l, side *r)
     for (;;) {
         uint32_t p = pressed();
         if (!p) continue;
+        KEY_SINCE(p, warned);
+        const uint32_t keys = p;
         side *f = focus ? r : l, *o = focus ? l : r;
         int shown = 0;
         // a panel's marks belong to the box they were made in
@@ -1494,11 +1490,12 @@ static void run_mons(int mode, side *l, side *r)
             shown = 1;
         }
         if (p & B_B) {
-            if (dirty) { status("NOT SAVED: B AGAIN TO LEAVE"); dirty = 0; shown = 1; }
-            else return;
+            if (may_leave(dirty, &warned)) return;
+            shown = 1;
         }
         if (!shown) {
-            draw_mons(mode, l, r, focus);
+            const uint32_t LOOKING = B_UP | B_DOWN | B_LEFT | B_RIGHT | B_L | B_R;
+            if (keys & ~LOOKING) draw_mons(mode, l, r, focus); else draw_mons_as_read(mode, l, r, focus);
             if (bank && bank->box == BOX3_GIFT_BOX && gifts_waiting()) status("GIFTS: A TO TAKE ONE  L/R OTHER BOXES");
             else box_status(mode);
         }
@@ -1535,7 +1532,7 @@ static void draw_items(side *s, int col, int focus)
 
 static void run_items(side *l, side *r)
 {
-    int focus = 0, dirty = 0;
+    int focus = 0, dirty = 0, warned = 0;
     cls();
     for (;;) {
         title_bar("ITEM PC");
@@ -1546,6 +1543,7 @@ static void run_items(side *l, side *r)
         if (!dirty) status("PICK AN ITEM TO MOVE");
         uint32_t p;
         while (!(p = pressed())) ;
+        KEY_SINCE(p, warned);
         side *f = focus ? r : l, *o = focus ? l : r;
         int n = item_entries(&f->items);
         if ((p & B_UP) && n) f->cur = (f->cur + n - 1) % n;
@@ -1572,8 +1570,8 @@ static void run_items(side *l, side *r)
             pause(30);
         }
         if (p & B_B) {
-            if (dirty) { status("NOT SAVED: B AGAIN TO LEAVE"); dirty = 0; pause(30); }
-            else return;
+            if (may_leave(dirty, &warned)) return;
+            pause(30);
         }
     }
 }
@@ -1630,159 +1628,164 @@ static int ask_count(const char *name, uint32_t price, int max)
     }
 }
 
-#define MART_ROWS 27
-static void run_mart_buy(side *s)
+/* ---- the shop: one screen for every game it sells to ----
+   Page 0 is the game's own list: Gen 2 Pokemon Pikachu 2's gifts, Gens 3-5 the
+   Mart's items. HeartGold and SoulSilver have 27 more, the Pokewalker's routes. */
+typedef struct {
+    enum { S_ITEM, S_MON, S_GIFT } kind;
+    const char *name, *more;            /* more: a TM's move, a Pokemon's gender */
+    uint32_t price;
+    int number;                         /* how many it has, or the level; -1 nothing */
+    uint16_t item;
+    const walker_mon *mon;
+} shop_row;
+
+static int shop_pages(side *s) { return s->kind == K_NDS && s->nds.game == NDS_HGSS ? 1 + WALKER_ROUTES : 1; }
+static int shop_rows(side *s, int page)
 {
-    int n, cur = 0, top = 0, dirty = 0, warned = 0;
-    const mart_item *list = mart_list(s->gen, &n);
-    status("A BUY   START SAVE   B BACK");
+    int n;
+    if (page) return WALKER_MONS + WALKER_ITEMS;
+    if (s->gen == 2) return 11;
+    mart_list(s->gen, &n);
+    return n;
+}
+static shop_row shop_get(side *s, int page, int i)
+{
+    shop_row r = { S_ITEM, "", "", 0, -1, 0, 0 };
+    uint16_t move = 0;
+    if (page && i < WALKER_MONS) {
+        const walker_mon *m = &walker_get(page - 1)->mons[i];
+        r.kind = S_MON; r.mon = m; r.name = species_name(m->species); r.price = m->watts; r.number = m->level;
+        if (m->gender < 2 && m->species != 29 && m->species != 32) r.more = m->gender ? "F" : "M";   /* the Nidorans' names say it */
+        return r;
+    }
+    if (!page && s->gen == 2) {
+        uint8_t it = 0;
+        r.kind = S_GIFT; r.price = (uint32_t)mg_pikachu2_gift(i, &it); r.item = it;
+    } else if (page) {
+        const walker_item *w = &walker_get(page - 1)->items[i - WALKER_MONS];
+        r.item = w->item; r.price = w->watts; move = w->move;
+    } else {
+        int n; const mart_item *m = &mart_list(s->gen, &n)[i];
+        r.item = m->item; r.price = m->watts; move = m->move;
+    }
+    r.name = item_name(&s->items, r.item);
+    if (move) r.more = move_name(move);
+    if (r.kind == S_ITEM) r.number = mart_have(&s->items, r.item);
+    return r;
+}
+
+/* buys row r; 1 if the save changed */
+static int shop_buy(side *s, const shop_row *r)
+{
+    char b[12];
+    int can = (int)(watts / r->price);
+    if (r->kind == S_ITEM) {
+        int room = mart_room(&s->items, r->item), q;
+        if (!mart_has_place(&s->items, r->item)) {
+            show_error(mart_place(&s->items, r->item) == MART_CASE ? "THIS GAME HAS NO TM CASE YET" : "THIS GAME HAS NO BERRY POUCH YET");
+            return 0;
+        }
+        if (!room) { show_error("NO ROOM FOR THAT ONE"); return 0; }
+        if (!can) { show_error("NOT ENOUGH WATTS"); return 0; }
+        q = ask_count(r->name, r->price, can < room ? can : room);
+        if (!q || mart_give(&s->items, r->item, q)) return 0;
+        watts -= (uint32_t)q * r->price;
+        return 1;
+    }
+    if (r->kind == S_GIFT) {
+        mg_state st; mg_state_of(&s->gb, &st);
+        if (!st.unlocked) { show_error("UNLOCK MYSTERY GIFT FIRST (GOLDENROD)"); return 0; }
+        if (st.waiting) { show_error("PICK UP THE WAITING GIFT FIRST"); return 0; }
+    }
+    if (!can) { show_error("NOT ENOUGH WATTS"); return 0; }
+    ask_box(join(line1, "BUY ", r->name, "?"), join(line2, "IT COSTS ", numstr(r->price, b), " W."));
+    if (!yes_no()) return 0;
+    if (r->kind == S_GIFT) {
+        mg_result g;
+        if (mg_pikachu2(&s->gb, (int)r->price, &g) || g.code != MG_OK) { show_error("PIKACHU COULDN'T SEND IT"); return 0; }
+        watts -= r->price;
+        say("PIKACHU SENT A GIFT!", "IT'S WAITING AT THE POKEMON CENTER.", 0);
+        return 1;
+    }
+    uint32_t d = today();
+    int bx = 0, sl = 0, e = walker_give(&s->nds, r->mon, seed() ^ (IO_FRAMES << 9), (int)(d >> 16), (int)((d >> 8) & 0xFF), (int)(d & 0xFF), &bx, &sl);
+    if (e) { show_error(e == NDS_X_FULL ? "EVERY BOX IS FULL" : "COULDN'T MAKE THAT ONE"); return 0; }
+    watts -= r->price;
+    if (is_shiny(s, bx, sl)) say("* * *  A SHINY ONE!  * * *", 0, 0);
+    say(join(line1, r->name, " CAME BACK FROM", 0), "THE POKEWALKER!", join(line2, "IT'S IN BOX ", numstr((uint32_t)bx + 1, b), "."));
+    return 1;
+}
+
+static const char *shop_to(side *s, const shop_row *r)
+{
+    static const char *const TO[4] = { "TO THE ITEM PC", "TO THE BAG", "TO THE TM CASE", "TO THE BERRY POUCH" };
+    return r->kind == S_MON ? "TO THE BOX" : r->kind == S_GIFT ? "TO THE POKEMON CENTER" : TO[mart_place(&s->items, r->item)];
+}
+
+#define SHOP_ROWS 27
+static void run_shop(side *s)
+{
+    int page = 0, cur = 0, top = 0, dirty = 0, warned = 0;
+    const int pages = shop_pages(s);
+    const char *const HELP = "A BUY   START SAVE   B BACK";
+    status(HELP);
     for (;;) {
+        const int n = shop_rows(s, page);
+        const walker_route *R = page ? walker_get(page - 1) : 0;
+        const int locked = R && R->national && !walker_has_national(&s->nds);
+        char b[12];
+        if (cur >= n) cur = n - 1;
+        if (cur < top) top = cur;
+        if (cur >= top + SHOP_ROWS) top = cur - SHOP_ROWS + 1;
+        const shop_row now = shop_get(s, page, cur);
         title_bar("MART");
         fill(1, 0, COLS, attr(C_WHITE, C_BG));
         fill(2, 0, COLS, attr(C_WHITE, C_BLUE));
         put(2, 1, s->name, attr(C_WHITE, C_BLUE));
-        {
-            static const char *const TO[4] = { "TO THE ITEM PC", "TO THE BAG", "TO THE TM CASE", "TO THE BERRY POUCH" };
-            const char *to = TO[mart_place(&s->items, list[cur].item)];
-            put(2, COLS - 1 - slen(to), to, attr(C_WHITE, C_BLUE));
-        }
-        fill(3, 0, COLS, attr(C_WHITE, C_BG));
-        draw_watts(3, 1);
-        put(3, 27, "PRICE", attr(C_GREY, C_BG)); put(3, 35, "HAVE", attr(C_GREY, C_BG));
-        if (cur < top) top = cur;
-        if (cur >= top + MART_ROWS) top = cur - MART_ROWS + 1;
-        for (int i = 0; i < MART_ROWS + 3; i++) {
-            int k = top + i, r = 4 + i;
-            if (i >= MART_ROWS || k >= n) { fill(r, 0, COLS, attr(C_WHITE, C_BG)); continue; }
-            uint16_t a = k == cur ? attr(C_BG, C_YELLOW) : attr(list[k].watts <= watts ? C_WHITE : C_GREY, C_PANEL);
-            const char *nm = item_name(&s->items, list[k].item);
-            fill(r, 0, COLS, a);
-            put(r, 1, nm, a);
-            if (list[k].move) put(r, 2 + slen(nm), move_name(list[k].move), a);
-            putnum(r, 27, list[k].watts, a);
-            putnum(r, 35, (uint32_t)mart_have(&s->items, list[k].item), a);
-        }
-        fill(34, 0, COLS, attr(C_GREY, C_BG));
-        put(34, 1, "UP/DOWN ITEM   L/R PAGE", attr(C_GREY, C_BG));
-        uint32_t p;
-        while (!(p = pressed())) ;
-        if (p & ~(uint32_t)B_B) warned = 0;
-        if (p & B_UP) cur = (cur + n - 1) % n;
-        if (p & B_DOWN) cur = (cur + 1) % n;
-        if (p & (B_L | B_LEFT)) cur = cur > MART_ROWS ? cur - MART_ROWS : 0;
-        if (p & (B_R | B_RIGHT)) cur = cur + MART_ROWS < n ? cur + MART_ROWS : n - 1;
-        if (p & B_A) {
-            const mart_item *m = &list[cur];
-            int room = mart_room(&s->items, m->item), can = (int)(watts / m->watts);
-            if (!mart_has_place(&s->items, m->item))
-                show_error(mart_place(&s->items, m->item) == MART_CASE ? "THIS GAME HAS NO TM CASE YET" : "THIS GAME HAS NO BERRY POUCH YET");
-            else if (!room) show_error("NO ROOM FOR THAT ONE");
-            else if (!can) show_error("NOT ENOUGH WATTS");
-            else {
-                int q = ask_count(item_name(&s->items, m->item), m->watts, can < room ? can : room);
-                if (q && !mart_give(&s->items, m->item, q)) { watts -= (uint32_t)q * m->watts; dirty = 1; }
-            }
-            status(dirty ? "START TO SAVE   B BACK" : "A BUY   START SAVE   B BACK");
-        }
-        if (p & B_START) status(save_with_watts(s, &dirty) ? "SAVED" : "NOT SAVED: START AGAIN");
-        if (p & B_B) {
-            if ((dirty || watts != watts_saved) && !warned) { status("NOT SAVED: B AGAIN TO LEAVE"); warned = 1; continue; }
-            watts = watts_saved;
-            return;
-        }
-    }
-}
-
-/* the Pokewalker's routes: every one open, its Pokemon and its items for Watts */
-static void run_walker(side *s)
-{
-    static int route;
-    int cur = 0, dirty = 0, warned = 0;
-    const char *const HELP = "A BUY   START SAVE   B BACK";
-    status(HELP);
-    for (;;) {
-        const walker_route *R = walker_get(route);
-        char b[12];
-        title_bar("POKEWALKER");
-        fill(1, 0, COLS, attr(C_WHITE, C_BG));
-        fill(2, 0, COLS, attr(C_WHITE, C_BLUE));
-        put(2, 1, s->name, attr(C_WHITE, C_BLUE));
-        put(2, COLS - 1 - slen("TO THE BAG"), cur < WALKER_MONS ? "TO THE BOX" : "TO THE BAG", attr(C_WHITE, C_BLUE));
+        put(2, COLS - 1 - slen(shop_to(s, &now)), shop_to(s, &now), attr(C_WHITE, C_BLUE));
         fill(3, 0, COLS, attr(C_YELLOW, C_PANEL));
-        put(3, 1, join(line1, "< ", R->name, " >"), attr(C_YELLOW, C_PANEL));
-        put(3, COLS - 1 - slen(join(line2, numstr((uint32_t)route + 1, b), "/27", 0)), line2, attr(C_YELLOW, C_PANEL));
+        const char *title = R ? R->name : s->gen == 2 ? "POKEMON PIKACHU 2 GS" : "MART";
+        if (pages > 1) {
+            put(3, 1, join(line1, "< ", title, " >"), attr(C_YELLOW, C_PANEL));
+            put(3, COLS - 1 - slen(join(line2, numstr((uint32_t)page + 1, b), "/28", 0)), line2, attr(C_YELLOW, C_PANEL));
+        } else put(3, 1, title, attr(C_YELLOW, C_PANEL));
         fill(4, 0, COLS, attr(C_WHITE, C_BG));
         draw_watts(4, 1);
-        if (R->national) put(4, 20, "NATIONAL DEX ROUTE", attr(walker_has_national(&s->nds) ? C_GREY : C_PINK, C_BG));
-        fill(6, 0, COLS, attr(C_GREY, C_BG)); put(6, 1, "POKEMON", attr(C_LBLUE, C_BG)); put(6, 22, "LEVEL", attr(C_GREY, C_BG)); put(6, 32, "PRICE", attr(C_GREY, C_BG));
-        fill(14, 0, COLS, attr(C_GREY, C_BG)); put(14, 1, "ITEMS", attr(C_LBLUE, C_BG)); put(14, 22, "HAVE", attr(C_GREY, C_BG)); put(14, 32, "PRICE", attr(C_GREY, C_BG));
-        for (int i = 0; i < WALKER_MONS + WALKER_ITEMS; i++) {
-            int r = i < WALKER_MONS ? 7 + i : 9 + i;
-            const walker_mon *m = &R->mons[i < WALKER_MONS ? i : 0];
-            const walker_item *it = &R->items[i < WALKER_MONS ? 0 : i - WALKER_MONS];
-            uint32_t price = i < WALKER_MONS ? m->watts : it->watts;
-            uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(price <= watts ? C_WHITE : C_GREY, C_PANEL);
+        if (R && R->national) put(4, 21, "NATIONAL DEX ROUTE", attr(locked ? C_PINK : C_GREY, C_BG));
+        fill(5, 0, COLS, attr(C_GREY, C_BG));
+        put(5, 25, now.kind == S_MON ? "LEVEL" : now.kind == S_ITEM ? "HAVE" : "", attr(C_GREY, C_BG)); put(5, 33, "PRICE", attr(C_GREY, C_BG));
+        for (int i = 0; i < SHOP_ROWS + 1; i++) {
+            int k = top + i, r = 6 + i;
+            if (i >= SHOP_ROWS || k >= n) { fill(r, 0, COLS, attr(C_WHITE, C_BG)); continue; }
+            const shop_row x = shop_get(s, page, k);
+            uint16_t a = k == cur ? attr(C_BG, C_YELLOW) : attr(x.price > watts ? C_GREY : x.kind == S_MON ? C_LBLUE : C_WHITE, C_PANEL);
             fill(r, 0, COLS, a);
-            if (i < WALKER_MONS) {
-                const char *nm = species_name(m->species);
-                put(r, 1, nm, a);
-                if (m->gender < 2 && m->species != 29 && m->species != 32) put(r, 2 + slen(nm), m->gender ? "F" : "M", a);
-                putnum(r, 22, m->level, a);
-            } else {
-                const char *nm = item_name(&s->items, it->item);
-                put(r, 1, nm, a);
-                if (it->move) put(r, 2 + slen(nm), move_name(it->move), a);
-                putnum(r, 22, (uint32_t)item_count(&s->items, it->item), a);
-            }
-            putnum(r, 32, price, a);
+            put(r, 1, x.name, a);
+            put(r, 2 + slen(x.name), x.more, a);
+            if (x.number >= 0) putnum(r, 25, (uint32_t)x.number, a);
+            putnum(r, 33, x.price, a);
         }
-        for (int r = 25; r < 34; r++) fill(r, 0, COLS, attr(C_WHITE, C_BG));
         fill(34, 0, COLS, attr(C_GREY, C_BG));
-        put(34, 1, "UP/DOWN CHOOSE   LEFT/RIGHT ROUTE", attr(C_GREY, C_BG));
+        put(34, 1, pages > 1 ? "LEFT/RIGHT POKEWALKER ROUTE  L/R SCROLL" : "UP/DOWN CHOOSE   L/R SCROLL", attr(C_GREY, C_BG));
         uint32_t p;
         while (!(p = pressed())) ;
-        if (p & ~(uint32_t)B_B) warned = 0;
-        if (p & B_UP) cur = (cur + WALKER_MONS + WALKER_ITEMS - 1) % (WALKER_MONS + WALKER_ITEMS);
-        if (p & B_DOWN) cur = (cur + 1) % (WALKER_MONS + WALKER_ITEMS);
-        if (p & (B_LEFT | B_L)) route = (route + WALKER_ROUTES - 1) % WALKER_ROUTES;
-        if (p & (B_RIGHT | B_R)) route = (route + 1) % WALKER_ROUTES;
+        KEY_SINCE(p, warned);
+        if (p & B_UP) cur = (cur + n - 1) % n;
+        if (p & B_DOWN) cur = (cur + 1) % n;
+        if (pages == 1 && (p & B_LEFT)) p |= B_L;
+        if (pages == 1 && (p & B_RIGHT)) p |= B_R;
+        if (p & B_L) cur = cur > SHOP_ROWS ? cur - SHOP_ROWS : 0;
+        if (p & B_R) cur = cur + SHOP_ROWS < n ? cur + SHOP_ROWS : n - 1;
+        if (pages > 1 && (p & B_LEFT)) { page = (page + pages - 1) % pages; cur = top = 0; }
+        if (pages > 1 && (p & B_RIGHT)) { page = (page + 1) % pages; cur = top = 0; }
         if (p & B_A) {
-            if (R->national && !walker_has_national(&s->nds)) {
-                say("FAILURE: NATIONAL DEX REQUIRED", 0, 0);
-            } else if (cur < WALKER_MONS) {
-                const walker_mon *m = &R->mons[cur];
-                if (m->watts > watts) show_error("NOT ENOUGH WATTS");
-                else {
-                    ask_box(join(line1, "BUY ", species_name(m->species), "?"), join(line2, "IT COSTS ", numstr(m->watts, b), " W."));
-                    if (yes_no()) {
-                        uint32_t d = today();
-                        int bx = 0, sl = 0, e = walker_give(&s->nds, m, seed() ^ (IO_FRAMES << 9), (int)(d >> 16), (int)((d >> 8) & 0xFF), (int)(d & 0xFF), &bx, &sl);
-                        if (e) show_error(e == NDS_X_FULL ? "EVERY BOX IS FULL" : "COULDN'T MAKE THAT ONE");
-                        else {
-                            watts -= m->watts; dirty = 1;
-                            if (is_shiny(s, bx, sl)) say("* * *  A SHINY ONE!  * * *", 0, 0);
-                            say(join(line1, species_name(m->species), " CAME BACK FROM", 0), "THE POKEWALKER!", join(line2, "IT'S IN BOX ", numstr((uint32_t)bx + 1, b), "."));
-                        }
-                    }
-                }
-            } else {
-                const walker_item *it = &R->items[cur - WALKER_MONS];
-                int room = item_room(&s->items, it->item), can = (int)(watts / it->watts);
-                if (!room) show_error("NO ROOM FOR THAT ONE");
-                else if (!can) show_error("NOT ENOUGH WATTS");
-                else {
-                    int q = ask_count(item_name(&s->items, it->item), it->watts, can < room ? can : room);
-                    if (q && !item_add(&s->items, it->item, q)) { watts -= (uint32_t)q * it->watts; dirty = 1; }
-                }
-            }
+            if (locked) say("FAILURE: NATIONAL DEX REQUIRED", 0, 0);
+            else if (shop_buy(s, &now)) dirty = 1;
             status(dirty ? "START TO SAVE   B BACK" : HELP);
         }
         if (p & B_START) status(save_with_watts(s, &dirty) ? "SAVED" : "NOT SAVED: START AGAIN");
-        if (p & B_B) {
-            if ((dirty || watts != watts_saved) && !warned) { status("NOT SAVED: B AGAIN TO LEAVE"); warned = 1; continue; }
-            watts = watts_saved;
-            return;
-        }
+        if ((p & B_B) && may_leave(dirty || watts != watts_saved, &warned)) { watts = watts_saved; return; }
     }
 }
 
@@ -1808,7 +1811,7 @@ static void run_mart_money(side *s)
         put(21, 4, "UP/DOWN     10", g); put(22, 4, "LEFT/RIGHT  100", g); put(23, 4, "L/R         1000", g); put(24, 4, "SELECT      AS MANY AS IT CAN", g);
         uint32_t p;
         while (!(p = pressed())) ;
-        if (p & ~(uint32_t)B_B) warned = 0;
+        KEY_SINCE(p, warned);
         int step = (p & B_UP) ? 10 : (p & B_DOWN) ? -10 : (p & B_RIGHT) ? 100 : (p & B_LEFT) ? -100 : (p & B_R) ? 1000 : (p & B_L) ? -1000 : 0;
         if (step) buy = step > 0 && buy == 1 ? step : buy + step;
         if (p & B_SELECT) buy = (int)max;
@@ -1818,11 +1821,7 @@ static void run_mart_money(side *s)
             status(dirty ? "START TO SAVE   B BACK" : "A BUY   START SAVE   B BACK");
         }
         if (p & B_START) status(save_with_watts(s, &dirty) ? "SAVED" : "NOT SAVED: START AGAIN");
-        if (p & B_B) {
-            if ((dirty || watts != watts_saved) && !warned) { status("NOT SAVED: B AGAIN TO LEAVE"); warned = 1; continue; }
-            watts = watts_saved;
-            return;
-        }
+        if ((p & B_B) && may_leave(dirty || watts != watts_saved, &warned)) { watts = watts_saved; return; }
     }
 }
 
@@ -1869,24 +1868,11 @@ static void run_mart_enter(void)
 }
 
 /* ---------------------------------------------------------------- Mystery Gift */
-static int p2_watts = 100;              /* Pikachu 2's dial */
 static void gift_panel(side *s, int col, int carrie)
 {
     uint16_t head = attr(C_WHITE, C_BLUE), w = attr(C_WHITE, C_BG), g = attr(C_GREY, C_BG), y = attr(C_YELLOW, C_BG);
     fill(3, col, 20, head);
-    put(3, col + 1, carrie == 2 ? "PIKACHU 2 GS" : carrie ? "CARRIE" : s->cart ? "CARTRIDGE" : s->name, head);
-    if (carrie == 2) {
-        put(5, col + 1, "POKEMON PIKACHU 2", w);
-        put(7, col + 1, "WATTS TO SEND", g);
-        fill(8, col + 1, 6, y); putnum(8, col + 2, (uint32_t)p2_watts, y);
-        put(10, col + 1, "BUYS", g);
-        fill(11, col + 1, 19, w);
-        putn(11, col + 1, item_name(col ? &SA.items : &SB.items, mg_pikachu2_item(p2_watts)), 19, w);   /* the game is the other panel */
-        put(13, col + 1, "IT TAKES", g); putnum(13, col + 10, (uint32_t)mg_pikachu2_cost(p2_watts), w);
-        put(15, col + 1, "YOUR WATTS", g); putnum(15, col + 12, watts, y);
-        put(17, col + 1, "UP/DOWN 1  L/R 100", g);
-        return;
-    }
+    put(3, col + 1, carrie ? "CARRIE" : s->cart ? "CARTRIDGE" : s->name, head);
     if (carrie) {
         put(5, col + 1, "POKEMON STADIUM 2", w);
         put(7, col + 1, "EVERY GIFT IN HER", g);
@@ -1928,14 +1914,6 @@ static void gift_line(int row, const char *ab, side *s, const mg_result *g)
     put(row + 1, 4, t, attr(C_WHITE, C_DBLUE));
 }
 
-/* SELECT with no cartridge to take: which partner (1 Carrie, 2 Pikachu 2; 0 back) */
-static int gift_partner(void)
-{
-    static const char *const P[2] = { "CARRIE (STADIUM 2)", "PIKACHU 2 GS" };
-    int c = menu_box("GIFT PARTNER", P, 2);
-    return c < 0 ? 0 : c + 1;
-}
-
 static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
 {
     int dirty = 0, shown = 0, saved = 0, newday = 0, warned = 0;
@@ -1958,29 +1936,12 @@ static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
             shown = 1; saved = 0; newday = 0;
         }
         uint32_t p = pressed();
-        if (p & ~(uint32_t)B_B) warned = 0;
-        if ((carrie_l == 2 || carrie_r == 2) && (p & (B_UP | B_DOWN | B_L | B_R | B_LEFT | B_RIGHT))) {
-            if (p & B_UP) p2_watts++;
-            if (p & B_DOWN) p2_watts--;
-            if (p & (B_R | B_RIGHT)) p2_watts += 100;
-            if (p & (B_L | B_LEFT)) p2_watts -= 100;
-            if (p2_watts > 999) p2_watts = 999;
-            if (p2_watts < 1) p2_watts = 1;
-            gift_panel(carrie_l ? l : r, carrie_l ? 0 : 20, 2);
-            continue;
-        }
+        KEY_SINCE(p, warned);
         if (p & B_A) {
             mg_result a, b;
             uint32_t sd = seed() ^ (IO_FRAMES << 7);
             int e = 0;
-            if (carrie_l == 2 || carrie_r == 2) {
-                uint32_t cost = (uint32_t)mg_pikachu2_cost(p2_watts);
-                mg_result *got = carrie_l ? &b : &a;
-                if (cost > watts) { show_error("NOT ENOUGH WATTS"); shown = 0; continue; }
-                e = mg_pikachu2(&game->gb, p2_watts, got);
-                if (!e && got->code == MG_OK) watts -= cost;       /* kept when the game is saved */
-            }
-            else if (carrie_l || carrie_r) mg_carrie(&game->gb, sd, carrie_l ? &b : &a);
+            if (carrie_l || carrie_r) mg_carrie(&game->gb, sd, carrie_l ? &b : &a);
             else {
                 e = mg_exchange(&l->gb, &r->gb, sd, &a, &b);
                 if (!e && ty >= 2000) { mg_stamp(&l->gb, ty, tm, tdd); mg_stamp(&r->gb, ty, tm, tdd); }
@@ -1993,7 +1954,7 @@ static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
             fill(26, 0, COLS, attr(C_YELLOW, C_DBLUE));
             if (e == MG_LOCKED) put(28, 2, carrie_l || carrie_r ? "UNLOCK MYSTERY GIFT FIRST (GOLDENROD)" : "BOTH NEED MYSTERY GIFT UNLOCKED", attr(C_WHITE, C_DBLUE));
             else {
-                put(27, 2, carrie_l == 2 || carrie_r == 2 ? "PIKACHU SENT A GIFT!" : carrie_l || carrie_r ? "A GIFT FROM CARRIE!" : "GIFTS EXCHANGED!", attr(C_YELLOW, C_DBLUE));
+                put(27, 2, carrie_l || carrie_r ? "A GIFT FROM CARRIE!" : "GIFTS EXCHANGED!", attr(C_YELLOW, C_DBLUE));
                 if (!carrie_l) gift_line(29, "A: ", l, &a);
                 if (!carrie_r) gift_line(carrie_l ? 29 : 31, "B: ", r, &b);
                 if ((carrie_l || carrie_r) ? (carrie_l ? b.code : a.code) == MG_OK : (a.code == MG_OK || b.code == MG_OK)) dirty = 1;
@@ -2004,31 +1965,24 @@ static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
             continue;
         }
         if (p & B_START) {
-            if (carrie_l == 2 || carrie_r == 2) saved = save_with_watts(game, &dirty);
-            else {
-                status("SAVING...");
-                int e = carrie_l || carrie_r ? write_side(game) : save_both(l, r);
-                if (e) save_failed(e); else { dirty = 0; saved = 1; dbg("saved\n"); }
-            }
+            status("SAVING...");
+            int e = carrie_l || carrie_r ? write_side(game) : save_both(l, r);
+            if (e) save_failed(e); else { dirty = 0; saved = 1; dbg("saved\n"); }
             shown = 0;
         }
-        if (p & B_B) {
-            if ((dirty || watts != watts_saved) && !warned) { status("NOT SAVED: B AGAIN TO LEAVE"); warned = 1; continue; }
-            watts = watts_saved;
-            return;
-        }
+        if ((p & B_B) && may_leave(dirty, &warned)) return;
     }
 }
 
 /* ---------------------------------------------------------------- menus */
 static int menu(void)
 {
-    static const char *const items[7] = { "TRADE", "TRANSFER", "PC", "BOX", "EVENT TICKETS", "MART", "MYSTERY GIFT" };
+    static const char *const items[7] = { "TRADE", "TRANSFER", "ITEM PC", "BOX", "EVENT TICKETS", "MART", "MYSTERY GIFT" };
     static const char *const help[7] = {
         "TWO GAMES OF ONE GENERATION", "GEN 1-2, GEN 3 TO 4, GEN 4 TO 5",
         "ITEMS BETWEEN TWO GAMES", "A GAME AND ITS GENERATION'S BOX",
         "ADD A GAME'S EVENT TICKETS TO ITS SAVE",
-        "BUY GEN 3-5 ITEMS WITH WATTS",
+        "SPEND WATTS, GENS 2 TO 5",
         "GOLD/SILVER/CRYSTAL, OR CARRIE" };
     static int cur = 0;
     for (;;) {
@@ -2043,7 +1997,7 @@ static int menu(void)
         }
         put(28, 20 - slen(help[cur]) / 2, help[cur], attr(C_LBLUE, C_BG));
         put(30, 6, "GENERATIONS 1 TO 5", attr(C_GREY, C_BG));
-        if (watts_state == BANK_OK) draw_watts(32, 6);
+        if (files[F_WATTS].state == BANK_OK) draw_watts(32, 6);
         status("UP/DOWN CHOOSE   A START");
         for (;;) {
             uint32_t p = pressed();
@@ -2070,11 +2024,11 @@ static int ask_cart(int slot, const char *which, int allow_box, int allow_cart)
     put(18, 4, "SAVE BY ITSELF.", attr(C_GREY, C_BG));
     if (mg_select == 1) {
         put(21, 4, "OR PRESS SELECT FOR THE CARTRIDGE", attr(C_GREY, C_BG));
-        put(22, 4, "IN THE SLOT, OR FOR CARRIE OR", attr(C_GREY, C_BG));
-        put(23, 4, "PIKACHU 2 IF THE SLOT IS EMPTY.", attr(C_GREY, C_BG));
+        put(22, 4, "IN THE SLOT, OR FOR CARRIE IF THE", attr(C_GREY, C_BG));
+        put(23, 4, "SLOT IS EMPTY.", attr(C_GREY, C_BG));
     } else if (mg_select == 2) {
         put(21, 4, "OR PRESS SELECT FOR CARRIE", attr(C_GREY, C_BG));
-        put(22, 4, "(STADIUM 2) OR PIKACHU 2 GS.", attr(C_GREY, C_BG));
+        put(22, 4, "(STADIUM 2).", attr(C_GREY, C_BG));
     } else if (allow_cart) {
         put(21, 4, mg_select == 3 ? "OR PRESS SELECT FOR THE GEN 2" : "OR PRESS SELECT FOR THE GEN 1-3", attr(C_GREY, C_BG));
         put(22, 4, "CARTRIDGE IN THE POCKET'S SLOT.", attr(C_GREY, C_BG));
@@ -2223,7 +2177,7 @@ static const char *box_for(side *b, int gen)
     if (gen >= 4) {
         status("OPENING THE BOX...");
         if (open_nbank(gen) != BANK_OK)
-            return nbank_state == BANK_DAMAGED ? "THAT BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
+            return files[F_BOX45].state == BANK_DAMAGED ? "THAT BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
         memset(b, 0, sizeof *b);
         b->kind = K_NBANK; b->gen = gen; b->name = gen == 4 ? "GEN 4 BOX" : "GEN 5 BOX";
         gbank_in_use = 2;
@@ -2231,13 +2185,13 @@ static const char *box_for(side *b, int gen)
     }
     if (gen == 3) {
         gbank_in_use = 0;
-        if (bank_state != BANK_OK) return bank_state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
+        if (files[F_BOX3].state != BANK_OK) return files[F_BOX3].state == BANK_DAMAGED ? "THE BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
         use_bank(b);
         return 0;
     }
     status("OPENING THE BOX...");
     if (open_gbank(gen) != BANK_OK)
-        return gbank_state == BANK_DAMAGED ? "THAT BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
+        return files[F_BOX12].state == BANK_DAMAGED ? "THAT BOX FILE IS DAMAGED: NOT USED" : box_fail_text();
     memset(b, 0, sizeof *b);
     b->kind = K_GBANK; b->gen = gen; b->name = gen == 1 ? "GEN 1 BOX" : "GEN 2 BOX";
     gbank_in_use = 1;
@@ -2267,7 +2221,7 @@ static void run_tickets(side *s)
         put(34, 1, "UP/DOWN CHOOSE", attr(C_GREY, C_BG));
         uint32_t p;
         while (!(p = pressed())) ;
-        if (p & ~(uint32_t)B_B) warned = 0;
+        KEY_SINCE(p, warned);
         if (p & B_UP) cur = (cur + n - 1) % n;
         if (p & B_DOWN) cur = (cur + 1) % n;
         if (p & B_A) {
@@ -2284,8 +2238,7 @@ static void run_tickets(side *s)
             else { dirty = 0; status("SAVED"); dbg("saved\n"); }
         }
         if (p & B_B) {
-            if (dirty && !warned) { status("NOT SAVED: B AGAIN TO LEAVE"); warned = 1; continue; }
-            return;
+            if (may_leave(dirty, &warned)) return;
         }
     }
 }
@@ -2293,42 +2246,40 @@ static void run_tickets(side *s)
 /* the Mart's own menu: what to do, then the game it's for */
 static void run_mart(void)
 {
-    static const char *const items[4] = { "BUY ITEMS", "POKEWALKER ROUTES", "ADD EARNED WATTS", "BUY WATTS WITH MONEY" };
-    static const char *const help[4] = { "FOR A GEN 3, 4 OR 5 GAME", "FOR HEARTGOLD AND SOULSILVER", "TYPE IN WATTS YOU'VE EARNED", "FROM ANY GAME, GENS 1 TO 5: $10 A WATT" };
+    static const char *const items[3] = { "SHOP", "ADD EARNED WATTS", "BUY WATTS WITH MONEY" };
+    static const char *const help[3] = { "FOR A GEN 2, 3, 4 OR 5 GAME", "TYPE IN WATTS YOU'VE EARNED", "FROM ANY GAME, GENS 1 TO 5: $10 A WATT" };
     int cur = 0;
     side *s = &SA;
     for (;;) {
         cls();
         title_bar("MART");
         draw_watts(5, 12);
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 3; i++) {
             uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_BG);
-            fill(9 + i * 3, 8, 24, a);
-            put(9 + i * 3, 10, items[i], a);
+            fill(10 + i * 3, 8, 24, a);
+            put(10 + i * 3, 10, items[i], a);
         }
         put(21, 20 - slen(help[cur]) / 2, help[cur], attr(C_LBLUE, C_BG));
-        put(25, 3, "ONE POOL FOR EVERY GENERATION, AND", attr(C_GREY, C_BG));
-        put(26, 3, "FOR PIKACHU 2 GS IN MYSTERY GIFT.", attr(C_GREY, C_BG));
+        put(25, 4, "ONE POOL FOR EVERY GENERATION.", attr(C_GREY, C_BG));
         status("UP/DOWN CHOOSE   A START   B BACK");
         uint32_t p;
         while (!(p = pressed())) ;
-        if (p & B_UP) cur = (cur + 3) % 4;
-        if (p & B_DOWN) cur = (cur + 1) % 4;
+        if (p & B_UP) cur = (cur + 2) % 3;
+        if (p & B_DOWN) cur = (cur + 1) % 3;
         if (p & B_B) return;
         if (!(p & B_A)) continue;
-        if (cur == 2) { run_mart_enter(); continue; }
-        if (pick(s, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, cur == 3 ? "A GAME TO PAY" : cur ? "HEARTGOLD/SOULSILVER" : "A GEN 3-5 GAME", 0, 1)) continue;
-        if (!cur && s->gen < 3) { show_error("THE MART IS FOR GEN 3 TO 5 GAMES"); continue; }
-        if (cur == 1 && (s->kind != K_NDS || s->nds.game != NDS_HGSS)) { show_error("ONLY HEARTGOLD AND SOULSILVER HAVE IT"); continue; }
+        if (cur == 1) { run_mart_enter(); continue; }
+        if (pick(s, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, cur ? "A GAME TO PAY" : "A GEN 2-5 GAME", 0, 1)) continue;
+        if (!cur && s->gen == 1) { show_error("THERE'S NOTHING FOR GEN 1 GAMES"); continue; }
         dbg("loaded\n");
         cls();
-        if (cur == 3) run_mart_money(s); else if (cur) run_walker(s); else run_mart_buy(s);
+        if (cur) run_mart_money(s); else run_shop(s);
     }
 }
 
 static const char *watts_problem(void)
 {
-    return watts_state == BANK_DAMAGED ? "THE WATTS FILE IS DAMAGED: NOT USED" : "THE WATTS FILE COULDN'T BE OPENED";
+    return files[F_WATTS].state == BANK_DAMAGED ? "THE WATTS FILE IS DAMAGED: NOT USED" : "THE WATTS FILE COULDN'T BE OPENED";
 }
 
 int main(void)
@@ -2336,7 +2287,7 @@ int main(void)
     dbg("lab up\n");
     /* the Box bank: the Lab's own save (slot 2), or a new one */
     open_bank();
-    if (bank_state != BANK_OK) box3_init(BANK);     /* shown, never written */
+    if (files[F_BOX3].state != BANK_OK) box3_init(BANK);     /* shown, never written */
     open_watts();
     for (;;) {
         int mode = menu();
@@ -2359,7 +2310,7 @@ int main(void)
             continue;
         }
         if (mode == M_MART) {
-            if (watts_state != BANK_OK) { show_error_wait(watts_problem()); continue; }
+            if (files[F_WATTS].state != BANK_OK) { show_error_wait(watts_problem()); continue; }
             run_mart();
             continue;
         }
@@ -2368,15 +2319,14 @@ int main(void)
             mg_select = 1;
             e = pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "GAME A", 0, 1);
             if (e == 1) { mg_select = 0; continue; }
-            if (e == 4) { cl = gift_partner(); if (!cl) continue; memset(l, 0, sizeof *l); l->name = cl == 2 ? "PIKACHU 2" : "CARRIE"; l->gen = 2; }
+            if (e == 4) { cl = 1; memset(l, 0, sizeof *l); l->name = "CARRIE"; l->gen = 2; }
             mg_select = cl ? 3 : l->cart ? 2 : 1;
             e = pick(r, SLOT_CART_B, SLOT_SAVE_B, SAVE_B, PATH_B, G3S_B, "GAME B", 0, !l->cart);
             mg_select = 0;
             if (e == 1) continue;
-            if (e == 4) { if (cl) { show_error("A PARTNER NEEDS A GAME TO GIFT"); continue; } cr = gift_partner(); if (!cr) continue; memset(r, 0, sizeof *r); r->name = cr == 2 ? "PIKACHU 2" : "CARRIE"; r->gen = 2; }
+            if (e == 4) { if (cl) { show_error("CARRIE NEEDS A GAME TO GIFT"); continue; } cr = 1; memset(r, 0, sizeof *r); r->name = "CARRIE"; r->gen = 2; }
             if ((!cl && (l->kind != K_GB || l->gen != 2)) || (!cr && (r->kind != K_GB || r->gen != 2))) { show_error("MYSTERY GIFT IS GOLD/SILVER/CRYSTAL"); continue; }
             if (!cl && !cr && !l->cart && !r->cart && seq(PATH_A, PATH_B)) { show_error("PICK TWO DIFFERENT GAMES"); continue; }
-            if ((cl == 2 || cr == 2) && watts_state != BANK_OK) { show_error_wait(watts_problem()); continue; }
             dbg("loaded\n");
             run_gift(l, r, cl, cr);
             continue;

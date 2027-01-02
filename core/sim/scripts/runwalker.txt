@@ -2,31 +2,31 @@ slot 10 0 /Assets/nds/common/HeartGold.nds
 press 70 U
 press 80 U
 press 92 A
-press 104 D
-press 114 A
-press 132 A
-press 165 D
-press 171 D
-press 177 D
-press 183 A
-shot 190
-press 194 A
-shot 206
-press 210 A
-press 218 L
-press 224 L
-press 230 L
-press 236 L
+press 110 A
+press 130 A
+shot 158
+press 165 R
+press 173 D
+press 179 D
+press 185 D
+press 191 A
+shot 198
+press 202 A
+shot 214
+press 218 A
+press 226 L
+press 234 L
 press 242 L
-press 248 L
-press 254 L
-press 260 L
-shot 268
-press 272 A
-shot 282
-press 286 A
-press 312 A
-press 321 B
+press 250 L
+press 258 L
+press 266 L
+press 274 L
+press 282 L
+press 290 L
+shot 298
+press 302 A
+shot 312
+press 316 A
 press 335 t
-shot 410
-end 415
+shot 420
+end 425

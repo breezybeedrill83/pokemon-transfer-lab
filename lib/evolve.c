@@ -1,7 +1,7 @@
 /* evolve.c - trade evolutions. See evolve.h. */
 #include "evolve.h"
+#include "common.h"
 #include "evo_tables.h"
-#include "nds_tables.h"
 #include "gb_tables.h"
 
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
@@ -15,20 +15,7 @@ static const uint16_t EVERSTONE[6] = { 0, 0, 0x70, 195, 229, 229 };
 
 /* ---- tables ------------------------------------------------------------ */
 
-int evo_growth5(uint16_t sp) { return sp < 650 ? GROWTH5[sp] : 0; }
-
 const char *move_name(uint16_t move) { return move < 560 ? MOVE_NAME_POOL + MOVE_NAME_INDEX[move] : "?"; }
-
-int move_pp(int gen, uint16_t move)
-{
-    switch (gen) {
-    case 1: return move < sizeof MOVE_PP1 ? MOVE_PP1[move] : 0;
-    case 2: return move < sizeof MOVE_PP2 ? MOVE_PP2[move] : 0;
-    case 3: return move < sizeof MOVE_PP3 ? MOVE_PP3[move] : 0;
-    case 4: return move < sizeof MOVE_PP4 ? MOVE_PP4[move] : 0;
-    default: return move < sizeof MOVE_PP5 ? MOVE_PP5[move] : 0;
-    }
-}
 
 int evo_is_hm(int gen, int hgss, uint16_t m)
 {
@@ -66,19 +53,6 @@ static const uint8_t *name_of(int gen, int lang, uint16_t sp, int *len)
     return 0;
 }
 
-static int level_of(const uint8_t *growth_tab_unused, uint16_t sp, uint32_t exp, int gen)
-{
-    const uint32_t *t;
-    int g, lv = 1;
-    (void)growth_tab_unused;
-    if (sp >= 650) return 1;
-    g = gen == 2 ? GROWTH2[sp < 252 ? sp : 0] : GROWTH5[sp];
-    t = EXP_TABLE[g % 6];
-    if (exp >= t[99]) return 100;
-    while (exp >= t[lv]) lv++;
-    return lv;
-}
-
 /* moves the new species learns at exactly this level, in order */
 static int moves_at(int game, uint16_t sp, int level, uint16_t *out)
 {
@@ -112,8 +86,8 @@ static void offer(evo_result *r, int game)
     switch (r->gen) {
     case 1: level = work_gb.data[3]; break;
     case 2: level = work_gb.data[0x1F]; break;
-    case 3: level = level_of(0, r->to, rd32(work + 0x24), 3); break;
-    default: level = level_of(0, r->to, rd32(work + 0x10), r->gen); break;
+    case 3: level = mon_level(3, r->to, rd32(work + 0x24)); break;
+    default: level = mon_level(r->gen, r->to, rd32(work + 0x10)); break;
     }
     n = moves_at(game, r->to, level, list);
     for (i = 0; i < n; i++) {

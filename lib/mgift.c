@@ -190,11 +190,11 @@ uint8_t mg_pikachu2_item(int w)
     return it;
 }
 
-int mg_pikachu2_cost(int w)
+int mg_pikachu2_gift(int i, uint8_t *item)
 {
-    int c = 0;
-    for (int i = 0; i < 11; i++) if (w >= P2[i].watts) c = P2[i].watts;
-    return c;
+    if (i < 0 || i >= 11) return 0;
+    *item = P2[i].item;
+    return P2[i].watts;
 }
 
 int mg_pikachu2(gb_save *s, int watts, mg_result *r)

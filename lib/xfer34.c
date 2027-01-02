@@ -6,6 +6,7 @@
  * forward stay behind and are reported instead.
  */
 #include "nds.h"
+#include "common.h"
 #include "nds_tables.h"
 #include "g34_tables.h"
 
@@ -213,7 +214,7 @@ int nds_pk3_to_pk4(const uint8_t *pk3, uint8_t *pk4, int year, int month, int da
     for (i = 0, k = 0; i < 4; i++) if (mv[i]) { mv[k] = mv[i]; ups[k] = ups[i]; k++; }
     for (; k < 4; k++) { mv[k] = 0; ups[k] = 0; }
     for (i = 0; i < 4; i++) {
-        int base = mv[i] < PP4_COUNT ? PP4[mv[i]] : 0;
+        int base = move_pp(4, mv[i]);
         wr16(q + 0x28 + 2 * i, mv[i]);
         q[0x34 + i] = ups[i];
         q[0x30 + i] = (uint8_t)(base * (5 + ups[i]) / 5);

@@ -10,7 +10,7 @@ PKC = os.environ.get("PKHEX_CHECK")
 if not PKC: print("set PKHEX_CHECK"); sys.exit(0)
 TOOL = os.path.join(ROOT, "sumtool")
 subprocess.run(["gcc", "-std=c99", "-O2", "-o", TOOL] + [os.path.join(ROOT, p) for p in ("tools/sumtool.c", "lib/summary.c",
-    "lib/evolve.c", "lib/items.c", "lib/gb.c", "lib/g3.c", "lib/nds.c", "lib/xfer34.c", "lib/xfer45.c")], check=True)
+    "lib/evolve.c", "lib/items.c", "lib/common.c", "lib/gb.c", "lib/g3.c", "lib/nds.c", "lib/xfer34.c", "lib/xfer45.c")], check=True)
 def norm(s):
     s = s.replace("♂", "M").replace("♀", "F").replace("’", "'").replace("×", "X")
     # glyphs the screen font lacks show as '?'; others fold to plain letters

@@ -40,9 +40,8 @@ it, and treat the first runs as a test.
   | B | back |
 
 * **Mystery Gift** (Gold, Silver, Crystal): pick game A and game B as usual. SELECT
-  takes the cartridge in the slot, or a partner if the slot is empty (once A is
-  the cartridge, SELECT for B is a partner): **Carrie** (Pokemon Stadium 2) or
-  **Pikachu 2 GS**. A gives the gifts, START saves (backups first), B leaves.
+  takes the cartridge in the slot, or **Carrie** (Pokemon Stadium 2) if the slot
+  is empty or A already is the cartridge. A gives the gifts, START saves (backups first), B leaves.
   * Two games: as over infrared. Each gets the gift the other picks from its
     Trainer ID (the games' own table and odds), five a day, one a day from each
     person; both need Mystery Gift unlocked (Carrie, Goldenrod Dept. Store 5F),
@@ -53,13 +52,18 @@ it, and treat the first runs as a test.
     first and an item if the decoration is owned; no Trainer ID limits, no
     daily limit, no need to unlock. Only an item can't come while another is
     waiting.
-  * Pikachu 2 GS: a Watts dial (Up/Down 1, L/R 100, 1-999) and the item it buys:
-    Eon Mail 1, Berry 100, Bitter Berry 200, Great Ball 300, Max Repel 400,
-    Ether 500, MiracleBerry 600, Gold Berry 700, Elixer 800, Revive 900, Rare
-    Candy 999 (the dearest one reached). As in the games' code: no daily limit,
-    no partner record; Mystery Gift must be unlocked; only items.
   * Decorations go to the PC when the game is continued; items wait at any
     Pokemon Center, 2F.
+* **Mart**: SHOP, ADD EARNED WATTS, BUY WATTS WITH MONEY ($10 a Watt, any Gen 1-5
+  game). SHOP asks for a game and opens its own shop: the items for Gens 3-5,
+  Pokemon Pikachu 2 GS's gifts for Gen 2 (Eon Mail 1 W to Rare Candy 999 W;
+  Mystery Gift must be unlocked and no gift waiting; picked up at any Pokemon
+  Center, 2F), and for HeartGold/SoulSilver the 27 Pokewalker routes as further
+  pages (LEFT/RIGHT). A buys, START saves, B leaves. One pool of Watts pays for
+  everything.
+* **Event Tickets**: pick a game; each ticket shows IN SAVE, NOT IN SAVE or NOT
+  ACTIVE (in the bag, its event never turned on). A adds it or turns it on,
+  START saves.
 * **Releasing:** it asks first, with NO chosen. Nothing is gone until you save
   (with START, after the usual backup). Eggs and waiting gifts can't be released,
   as in the games.

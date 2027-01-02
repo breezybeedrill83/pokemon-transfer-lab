@@ -21,7 +21,7 @@ def run(*a, ok=True):
     return r
 
 subprocess.run(["gcc", "-std=c99", "-O2", "-Wall", "-o", TOOL] + [os.path.join(ROOT, p) for p in
-               ("tools/itemtool.c", "lib/items.c", "lib/g3.c", "lib/gb.c", "lib/nds.c")], check=True)
+               ("tools/itemtool.c", "lib/items.c", "lib/g3.c", "lib/common.c", "lib/gb.c", "lib/nds.c")], check=True)
 
 def find(*names):
     for d in ("gb", "g3", "real", "ds"):

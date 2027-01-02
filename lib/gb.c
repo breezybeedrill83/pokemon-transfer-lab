@@ -1,7 +1,7 @@
 /* gb.c - Generation 1 and 2 save access and the Time Capsule. See gb.h. */
 #include "gb.h"
 #include "nds.h"
-#include "nds_tables.h"
+#include "common.h"
 #include "gb_tables.h"
 
 static void cpy(uint8_t *d, const uint8_t *s, uint32_t n) { while (n--) *d++ = *s++; }
@@ -278,17 +278,6 @@ static uint8_t gen2_item(uint8_t rate)
     return rate;
 }
 
-static int level_from_exp(uint16_t sp, uint32_t exp)
-{
-    const uint32_t *t;
-    int lv = 1;
-    if (sp == 0 || sp > 251) return 1;
-    t = EXP_TABLE[GROWTH2[sp] % 6];
-    if (exp >= t[99]) return 100;
-    while (exp >= t[lv]) lv++;
-    return lv;
-}
-
 static int isqrt_ceil(uint32_t v)
 {
     uint32_t r = 0;
@@ -321,7 +310,7 @@ int gb_convert_12(const gb_save *src, const gb_mon *in, gb_mon *out)
         cpy(out->data + 1, in->data + 7, 0x1A);
         out->data[1] = gen2_item(in->data[7]);
         out->data[0x1B] = 70;                    /* friendship */
-        out->data[0x1F] = (uint8_t)level_from_exp(sp, exp);
+        out->data[0x1F] = (uint8_t)mon_level(2, sp, exp);
         out->list_species = sp;
     } else {                                      /* PK2.ConvertToPK1 */
         uint8_t sp = in->data[0], lv = in->data[0x1F];

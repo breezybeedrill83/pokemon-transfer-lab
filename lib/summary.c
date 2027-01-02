@@ -5,7 +5,7 @@
 #include "items.h"
 #include "summary_tables.h"
 #include "gb_tables.h"
-#include "nds_tables.h"
+#include "common.h"
 
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
 static uint32_t rd32(const uint8_t *p) { return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24); }
@@ -52,18 +52,6 @@ static void bad_egg(summary *o)
 }
 
 static int isqrt_ceil(uint32_t v) { uint32_t r = 0; while (r * r < v) r++; return (int)r; }
-
-static int level_from(uint16_t sp, uint32_t exp, int gen)
-{
-    const uint32_t *t;
-    int g, lv = 1;
-    if (sp >= 650) return 1;
-    g = gen <= 2 ? GROWTH2[sp < 252 ? sp : 0] : sp < 494 ? GROWTH[sp] : evo_growth5(sp);
-    t = EXP_TABLE[g % 6];
-    if (exp >= t[99]) return 100;
-    while (exp >= t[lv]) lv++;
-    return lv;
-}
 
 /* Gen 3-5 stats */
 static void stats345(summary *o)
@@ -227,7 +215,7 @@ int summary_g3(const uint8_t *pk, int deoxys_form, summary *o)
     o->gender = nds_gender3(o->species, pid);
     o->shiny = (o->tid ^ o->sid ^ (pid >> 16) ^ (pid & 0xFFFF)) < 8;
     o->fateful = (int)(rd32(p + 0x4C) >> 31);
-    o->level = level_from(o->species, o->exp, 3);
+    o->level = mon_level(3, o->species, o->exp);
     stats345(o);
     for (i = 0; i < 4; i++) o->ppmax[i] = o->moves[i] ? move_pp(3, o->moves[i]) * (5 + o->ppups[i]) / 5 : 0;
     return 1;
@@ -274,7 +262,7 @@ int summary_nds(const uint8_t *pk, int gen, summary *o)
     o->met_level = p[0x84] & 0x7F;
     o->ot_gender = p[0x84] >> 7;
     o->shiny = (o->tid ^ o->sid ^ (pid >> 16) ^ (pid & 0xFFFF)) < 8;
-    o->level = level_from(o->species, o->exp, gen);
+    o->level = mon_level(gen, o->species, o->exp);
     stats345(o);
     for (i = 0; i < 4; i++) o->ppmax[i] = o->moves[i] ? move_pp(gen, o->moves[i]) * (5 + o->ppups[i]) / 5 : 0;
     return 1;

@@ -17,9 +17,9 @@ saves where the script's ROM paths point (`/Assets/x/common/NAME.ext` ->
 | runbox.txt | Box mode deposit, then Transfer from the Box to Diamond, save | LeafGreen, Diamond |
 | runmart1.txt | Mart: 250 W typed in, then 1,100 W bought with Emerald's money | Emerald |
 | runmart2.txt | Mart: items bought for Platinum, one refused for lack of Watts, save | Platinum, a pool with Watts (run runmart1 first) |
-| runwalker.txt | Pokewalker: a Doduo bought, a Golbat refused without the National Dex, save | HeartGold, a pool with Watts |
+| runwalker.txt | Mart, Pokewalker pages: a Doduo bought, a Quiet Cave one refused without the National Dex, save | HeartGold, a pool with Watts |
 | runticket.txt | Event tickets: one not active turned on, one added, save | FireRed |
-| runpika.txt | Pikachu 2 GS, paid from the pool (999 W) | Gold, a pool with 999 W or more |
+| runpika.txt | Mart: Pikachu 2 GS sends Gold a Rare Candy (999 W); a second gift refused | Gold with Mystery Gift unlocked, a pool with 999 W or more |
 
 Key letters: U D L R (pad), A B X Y, l r (shoulders), s (select), t (start).
 

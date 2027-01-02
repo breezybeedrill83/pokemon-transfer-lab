@@ -1,5 +1,5 @@
 /* Mystery Gift tests on Gen 2 saves (copies):
-   gcc -std=c99 -Ilib -o tmg test/mgift_test.c lib/mgift.c lib/gb.c
+   gcc -std=c99 -Ilib -o tmg test/mgift_test.c lib/mgift.c lib/gb.c lib/common.c
    ./tmg gold.sav silver.sav crystal.sav */
 #include <stdio.h>
 #include <string.h>

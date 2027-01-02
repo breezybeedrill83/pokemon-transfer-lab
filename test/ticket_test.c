@@ -1,5 +1,5 @@
 /* Event ticket tests on any saves (copies):
-   gcc -std=c99 -Ilib -o tickettest test/ticket_test.c lib/ticket.c lib/gb.c lib/g3.c lib/nds.c
+   gcc -std=c99 -Ilib -o tickettest test/ticket_test.c lib/ticket.c lib/gb.c lib/g3.c lib/nds.c lib/common.c
    ./tickettest SAVE [OUT]     what the save has; then adds every ticket, saves, reopens, checks */
 #include <stdio.h>
 #include <string.h>

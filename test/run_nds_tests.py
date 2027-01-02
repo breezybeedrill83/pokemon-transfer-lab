@@ -33,7 +33,7 @@ def slots(path):
     return Counter(":".join(l.split(":")[2:4]) for l in run("slots", path).splitlines())
 
 subprocess.run(["gcc", "-std=c99", "-O2", "-Wall", "-o", TOOL, os.path.join(ROOT, "tools/ndstool.c"),
-                os.path.join(ROOT, "lib/nds.c"), os.path.join(ROOT, "lib/xfer45.c"),
+                os.path.join(ROOT, "lib/nds.c"), os.path.join(ROOT, "lib/common.c"), os.path.join(ROOT, "lib/xfer45.c"),
                 os.path.join(ROOT, "lib/xfer34.c"), os.path.join(ROOT, "lib/g3.c")], check=True)
 G3SAVES = sorted(sum([[os.path.join(ROOT, "test", d, f) for f in os.listdir(os.path.join(ROOT, "test", d)) if f.endswith(".sav")]
                       for d in ("g3", "real", "saves") if os.path.isdir(os.path.join(ROOT, "test", d))], []))

@@ -1,5 +1,5 @@
 /* box45 round trip on a real Gen 4 or Gen 5 save:
-   gcc -std=c99 -Ilib -o t45 test/box45_roundtrip.c lib/box45.c lib/nds.c lib/xfer45.c lib/xfer34.c lib/g3.c
+   gcc -std=c99 -Ilib -o t45 test/box45_roundtrip.c lib/box45.c lib/nds.c lib/xfer45.c lib/xfer34.c lib/g3.c lib/common.c
    ./t45 in.sav out.sav           deposit box 1 into the Box, check, withdraw it all back
    ./t45 in4.sav in5.sav out5.sav  deposit box 1 of a Gen 4 save, Poke Transfer what can go into a Gen 5 save */
 #include <stdio.h>

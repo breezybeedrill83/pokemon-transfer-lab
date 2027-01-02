@@ -12,6 +12,7 @@
  * nickname/OT re-encoded from the Gen 4 character set to UTF-16.
  */
 #include "nds.h"
+#include "common.h"
 #include "nds_tables.h"
 
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | (p[1] << 8)); }
@@ -34,16 +35,7 @@ int nds_bw_holdable(uint16_t item)
     return item < BW_HELD_MAX && (BW_HELD[item >> 3] >> (item & 7)) & 1;
 }
 
-int nds_level(uint16_t species, uint32_t exp)
-{
-    const uint32_t *t;
-    int lv = 1;
-    if (species == 0 || species > 493) return 1;
-    t = EXP_TABLE[GROWTH[species] % 6];
-    if (exp >= t[99]) return 100;
-    while (exp >= t[lv]) lv++;
-    return lv;
-}
+int nds_level(uint16_t species, uint32_t exp) { return species > 493 ? 1 : mon_level(4, species, exp); }
 
 static uint16_t g4char(uint16_t v)
 {
@@ -124,7 +116,7 @@ int nds_pk4_to_pk5(const uint8_t *pk4, uint8_t *pk5, int year, int month, int da
         int i;
         for (i = 0; i < 4; i++) {
             uint16_t mv = rd16(p + 0x28 + 2 * i);
-            int base = mv < PP5_COUNT ? PP5[mv] : 0;
+            int base = move_pp(5, mv);
             p[0x30 + i] = (uint8_t)(base * (5 + p[0x34 + i]) / 5);
         }
     }

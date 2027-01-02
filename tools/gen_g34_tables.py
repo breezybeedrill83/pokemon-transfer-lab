@@ -96,8 +96,6 @@ print("static const uint8_t ABIL3[387][2] = {\n" + arr(["{%d,%d}" % a for a in a
 print("static const uint8_t GENDER3[387] = {\n" + arr(gender, 20, "%u") + "\n};\n")
 print("#define ITEM34_COUNT %d" % len(item34))
 print("static const uint16_t ITEM34[%d] = {\n" % len(item34) + arr(item34, 16, "%u") + "\n};\n")
-print("#define PP4_COUNT %d" % len(pp4))
-print("static const uint8_t PP4[%d] = {\n" % len(pp4) + arr(pp4, 20, "%u") + "\n};\n")
 print("/* languages in order: 1 ja, 2 en, 3 fr, 4 it, 5 de, 7 es */")
 print("static const uint16_t NAME3_POOL[%d] = {\n" % len(pool) + arr(pool, 16, "0x%04X") + "\n};\n")
 print("static const uint16_t NAME3_INDEX[387][6] = {\n" + arr(["{" + ",".join(map(str, r)) + "}" for r in index], 4, "%s") + "\n};\n")

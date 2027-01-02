@@ -24,7 +24,7 @@ def check(name, ok):
     fails += not ok
 
 subprocess.run(["gcc", "-std=c99", "-O2", "-Wall", "-o", TOOL, os.path.join(ROOT, "tools/gbtool.c"),
-                os.path.join(ROOT, "lib/gb.c")], check=True)
+                os.path.join(ROOT, "lib/common.c"), os.path.join(ROOT, "lib/gb.c")], check=True)
 games = [g for g in GAMES if os.path.exists(os.path.join(GB, g + ".sav"))]
 if not games:
     print("no saves in test/gb; nothing to test"); sys.exit(0)
