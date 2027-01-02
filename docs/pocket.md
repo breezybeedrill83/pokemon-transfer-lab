@@ -39,7 +39,11 @@ it, and treat the first runs as a test.
   | START | save |
   | B | back |
 
-* **Mystery Gift** (Gold, Silver, Crystal): pick game A and game B as usual. SELECT
+* **Mystery Gift & Records**, two of Ruby, Sapphire, Emerald: A mixes their records as
+  the Record Corner does and shows what each save got; START saves both, after a
+  backup of each. Secret Bases need Secret Power in that save. FireRed and LeafGreen
+  have no records to mix.
+* **Mystery Gift & Records**, Gold, Silver, Crystal: pick game A and game B as usual. SELECT
   takes the cartridge in the slot, or **Carrie** (Pokemon Stadium 2) if the slot
   is empty or A already is the cartridge. A gives the gifts, START saves (backups first), B leaves.
   * Two games: as over infrared. Each gets the gift the other picks from its
@@ -63,6 +67,10 @@ it, and treat the first runs as a test.
     HeartGold/SoulSilver the 27 Pokewalker routes.
   A buys (a Pokemon asks BUY or SUMMARY first; a "?" in the summary is only drawn
   when it is bought), START saves, B leaves. One pool of Watts pays for everything.
+* **e-Reader** (Ruby, Sapphire): left/right turns the pages (six sets of eight trainers,
+  the two cards packed with the games, the six Berries); A sends one, START saves. A
+  trainer waits in Mossdeep's Game Corner; Norman gives the Berry in Petalburg Gym if
+  you have no e-Reader Berry. A save holds one trainer and one kind of Berry.
 * **Event Tickets**: pick a game; each ticket shows IN SAVE, NOT IN SAVE or NOT
   ACTIVE (in the bag, its event never turned on). A adds it or turns it on,
   START saves.

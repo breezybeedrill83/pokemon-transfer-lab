@@ -1,13 +1,15 @@
 cart gba cart.sav BPGE sanyo
 slot 11 0 /Assets/gba/common/FireRed.gba
-press 35 A
-press 55 s
-shot 200
-press 205 A
-press 320 D
-press 326 D
-press 334 A
-shot 350
-press 360 t
-shot 900
-end 902
+press 71 A
+press 91 s
+shot 236
+press 241 A
+press 350 R
+press 357 l
+press 364 L
+press 371 A
+press 381 A
+shot 386
+press 396 t
+shot 936
+end 938

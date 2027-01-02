@@ -194,6 +194,13 @@ void g3_mon_decode(const uint8_t *pk3, g3_mon_info *m)
     m->present = m->species != 0;
 }
 
+void g3_mon_evs(const uint8_t *pk3, uint8_t ev[6])
+{
+    uint8_t d[48];
+    decrypt48(pk3, d);
+    cpy(ev, d + 12 * sub_pos[rd32(pk3 + PK_PID) % 24][2], 6);
+}
+
 int g3_real_species(uint16_t sp)
 {
     /* 1..251, the Hoenn block 277..411, and Egg. 252..276 are unused

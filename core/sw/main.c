@@ -46,6 +46,8 @@
 #include "../../lib/walker.h"
 #include "../../lib/ticket.h"
 #include "../../lib/prize.h"
+#include "../../lib/card.h"
+#include "../../lib/mix.h"
 
 /* ---------------------------------------------------------------- WORK layout */
 #define SAVE_A   (WORK + 0x000000)       /* up to 512 KiB each */
@@ -68,7 +70,7 @@
 
 enum { SLOT_LAB = 1, SLOT_BANK = 2, SLOT_GBANK = 3, SLOT_NBANK = 4, SLOT_CART_A = 10, SLOT_CART_B = 11,
        SLOT_SAVE_A = 20, SLOT_SAVE_B = 21, SLOT_BACKUP = 30 };
-enum { M_TRADE, M_TRANSFER, M_PC, M_BOX, M_TICKET, M_MART, M_GIFT };
+enum { M_TRADE, M_TRANSFER, M_PC, M_BOX, M_TICKET, M_CARD, M_MART, M_GIFT };
 
 /* ---------------------------------------------------------------- small libc */
 void *memcpy(void *d, const void *s, unsigned n) { uint8_t *a = d; const uint8_t *b = s; while (n--) *a++ = *b++; return d; }
@@ -2082,35 +2084,167 @@ static void run_gift(side *l, side *r, int carrie_l, int carrie_r)
     }
 }
 
+/* ---------------------------------------------------------------- record mixing */
+static void mix_cell(int row, int col, const char *s, int on) { put(row, col, s, attr(on ? C_MINT : C_GREY, C_BG)); }
+static void run_mix(side *l, side *r)
+{
+    side *const s[2] = { l, r };
+    static const char *const rows[10] = { "SECRET BASES", "TV SHOWS", "POKEMON NEWS", "DEWFORD TRENDS", "MAUVILLE MAN", "DAY CARE MAIL", "BATTLE TOWER", "LILYCOVE LADY", "APPRENTICES", "FRONTIER HALL" };
+    const int both_e = l->g3->game == G3_E && r->g3->game == G3_E;
+    mix_report m;
+    int mixed = 0, dirty = 0, warned = 0;
+    const char *st = "A MIX THEIR RECORDS   B BACK";
+    for (;;) {
+        cls();
+        title_bar("RECORD MIXING");
+        for (int i = 0; i < 2; i++) {
+            put(3, i * 20 + 1, i ? "B:" : "A:", attr(C_YELLOW, C_BG));
+            putn(3, i * 20 + 4, s[i]->cart ? "CARTRIDGE" : s[i]->name, 15, attr(C_WHITE, C_BG));
+            if (s[i]->cart) put(4, i * 20 + 4, game_name(s[i]), attr(C_GREY, C_BG));
+        }
+        if (!mixed) {
+            put(8, 2, "WHAT TWO PLAYERS SHARE AT THE", attr(C_WHITE, C_BG));
+            put(9, 2, "RECORD CORNER, BOTH WAYS:", attr(C_WHITE, C_BG));
+            for (int i = 0; i < (both_e ? 10 : 7); i++) put(12 + i, 4, rows[i], attr(C_LBLUE, C_BG));
+            put(24, 2, "BOTH SAVES ARE BACKED UP FIRST.", attr(C_GREY, C_BG));
+        } else {
+            put(7, 23, "A", attr(C_YELLOW, C_BG)); put(7, 32, "B", attr(C_YELLOW, C_BG));
+            for (int i = 0; i < (both_e ? 10 : 7); i++) put(9 + i * 2, 2, rows[i], attr(C_WHITE, C_BG));
+            for (int k = 0; k < 2; k++) {
+                const mix_side *q = &m.side[k];
+                const uint8_t flags[7] = { q->trend, q->man, q->mail, q->tower, q->lady, q->apprentices, q->hall };
+                const int c = 23 + k * 9;
+                if (q->no_power) mix_cell(9, c, "NONE *", 0);
+                else { putnum(9, c, q->bases, attr(C_WHITE, C_BG)); if (q->bases_new) { put(9, c + 3, "+", attr(C_MINT, C_BG)); putnum(9, c + 4, q->bases_new, attr(C_MINT, C_BG)); } }
+                for (int i = 0; i < 2; i++) { int n = i ? q->news_new : q->shows_new; if (n) { put(11 + i * 2, c, "+", attr(C_MINT, C_BG)); putnum(11 + i * 2, c + 1, (uint32_t)n, attr(C_MINT, C_BG)); } else mix_cell(11 + i * 2, c, "SAME", 0); }
+                for (int i = 0; i < (both_e ? 7 : 4); i++) mix_cell(15 + i * 2, c, flags[i] ? "NEW" : "SAME", flags[i]);
+            }
+            if (m.side[0].no_power || m.side[1].no_power) put(30, 2, "* NEEDS SECRET POWER FIRST", attr(C_GREY, C_BG));
+            if (m.eon) put(31, 2, m.eon == 1 ? "A GAVE B AN EON TICKET" : "B GAVE A AN EON TICKET", attr(C_YELLOW, C_BG));
+        }
+        put(34, 1, mixed ? "A MIX AGAIN  START SAVE BOTH  B BACK" : "A MIX  B BACK", attr(C_GREY, C_BG));
+        status(st);
+        uint32_t p;
+        while (!(p = pressed())) ;
+        KEY_SINCE(p, warned);
+        if (p & B_A) {
+            status("MIXING...");
+            mix_records(l->g3, r->g3, CHUNK, seed() ^ (IO_FRAMES << 7), &m);
+            mixed = dirty = 1;
+            st = "MIXED: START TO SAVE BOTH";
+        }
+        if (p & B_START) {
+            if (!dirty) { st = "NOTHING TO SAVE"; continue; }
+            status("SAVING...");
+            int e = save_both(l, r);
+            if (e) { save_failed(e); st = "NOT SAVED: START AGAIN"; }
+            else { dirty = 0; st = "BOTH SAVED"; dbg("saved\n"); }
+        }
+        if ((p & B_B) && may_leave(dirty, &warned)) return;
+    }
+}
+
+/* ---------------------------------------------------------------- e-Reader cards */
+static void run_cards(side *s)
+{
+    static const char *const pages[8] = { "FREEZING RAY", "SEIZING POISON", "HIDDEN RUINS", "IRON DEFENSE", "CORDIAL BOND", "SOLID ARMOR", "FROM THE GAMES' BOXES", "BERRIES" };
+    static const char *const berries[CARD_BERRIES][2] = {
+        { "PUMKIN", "HELD: CURES FREEZING" }, { "DRASH", "HELD: CURES POISON" }, { "EGGANT", "HELD: CURES INFATUATION" },
+        { "STRIB", "BIG HARVESTS. FOR POKEBLOCKS" }, { "CHILAN", "GROWS FAST. FOR POKEBLOCKS" }, { "NUTPEA", "FOR POKEBLOCKS" } };
+    int page = 0, cur = 0, dirty = 0, warned = 0;
+    const char *st = "A SEND IT  LEFT/RIGHT PAGE";
+    card_unpack(CHUNK);
+    for (;;) {
+        const int berry = page == 7, first = page * 8, n = berry ? CARD_BERRIES : page == 6 ? CARD_TRAINERS - 48 : 8;
+        const int in = berry ? card_berry_in(s->g3, CHUNK) : card_trainer_in(s->g3, CHUNK);
+        char t[40];
+        if (cur >= n) cur = n - 1;
+        cls_keep();
+        title_bar("E-READER");
+        fill(2, 0, COLS, attr(C_WHITE, C_BLUE)); putn(2, 1, s->cart ? "CARTRIDGE" : s->name, 38, attr(C_WHITE, C_BLUE));
+        put(4, 2, pages[page], attr(C_YELLOW, C_BG));
+        putnum(4, 34, (uint32_t)page + 1, attr(C_GREY, C_BG)); put(4, 35, "/8", attr(C_GREY, C_BG));
+        for (int i = 0; i < n; i++) {
+            const int row = 6 + i * 3;
+            const uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_PANEL);
+            fill(row, 0, COLS, a);
+            if (berry) { put(row, 2, join(t, berries[i][0], " BERRY", 0), a); put(row + 1, 2, berries[i][1], attr(C_LBLUE, C_BG)); }
+            else {
+                card_info c;
+                int col = 2;
+                card_about(card_trainer(CHUNK, first + i), &c);
+                put(row, 2, c.name, a);
+                put(row, 14, "LV.", a); putnum(row, 17, c.level[0], a);
+                for (int k = 0; k < 3; k++) { const char *nm = species_name(c.species[k]); put(row + 1, col, nm, attr(C_LBLUE, C_BG)); col += slen(nm) + 2; }
+            }
+            if (in == (berry ? i : first + i)) put(row, 31, "IN SAVE", i == cur ? a : attr(C_MINT, C_PANEL));
+        }
+        if (berry) {
+            put(25, 2, card_berry_waits(s->g3) ? "NORMAN HAS IT, IN PETALBURG GYM." : "NORMAN GIVES IT, IN PETALBURG GYM,", attr(C_GREY, C_BG));
+            if (!card_berry_waits(s->g3)) put(26, 2, "IF YOU HAVE NO E-READER BERRY YET.", attr(C_GREY, C_BG));
+            put(28, 2, "A SAVE HOLDS ONE KIND: EVERY E-READER", attr(C_GREY, C_BG));
+            put(29, 2, "BERRY IN IT BECOMES THE NEWEST KIND.", attr(C_GREY, C_BG));
+        } else put(31, 2, "WAITS IN MOSSDEEP'S GAME CORNER", attr(C_GREY, C_BG));
+        if (in == -2) put(32, 2, "ANOTHER CARD IS IN THIS SAVE", attr(C_YELLOW, C_BG));
+        put(34, 1, "A SEND LEFT/RIGHT PAGE START SAVE", attr(C_GREY, C_BG));
+        status(st);
+        uint32_t p;
+        while (!(p = pressed())) ;
+        KEY_SINCE(p, warned);
+        if (p & B_UP) cur = (cur + n - 1) % n;
+        if (p & B_DOWN) cur = (cur + 1) % n;
+        if (p & (B_LEFT | B_RIGHT)) { page = (page + (p & B_LEFT ? 7 : 1)) % 8; cur = 0; }
+        if (p & B_A) {
+            if (in == (berry ? cur : first + cur)) { st = berry && !card_berry_waits(s->g3) ? "THIS SAVE ALREADY HAS THAT BERRY" : "ALREADY WAITING IN THIS SAVE"; continue; }
+            if (in != -1) {
+                ask_box(berry ? "REPLACE THE BERRY IN THIS SAVE?" : "ONE TRAINER CAN WAIT AT A TIME.", berry ? "THE ONES IN THE BAG CHANGE TOO." : "REPLACE THE ONE THERE NOW?");
+                if (!yes_no()) continue;
+            }
+            if (berry) card_send_berry(s->g3, card_berry(CHUNK, cur)); else card_send_trainer(s->g3, card_trainer(CHUNK, first + cur));
+            dirty = 1; st = "SENT: START TO SAVE";
+        }
+        if (p & B_START) {
+            if (!dirty) { st = "NOTHING TO SAVE"; continue; }
+            status("SAVING...");
+            int e = write_side(s);
+            card_unpack(CHUNK);                 /* saving used that room */
+            if (e) { save_failed(e); st = "NOT SAVED: START AGAIN"; }
+            else { dirty = 0; st = "SAVED"; dbg("saved\n"); }
+        }
+        if ((p & B_B) && may_leave(dirty, &warned)) return;
+    }
+}
+
 /* ---------------------------------------------------------------- menus */
 static int menu(void)
 {
-    static const char *const items[7] = { "TRADE", "TRANSFER", "ITEM PC", "BOX", "EVENT TICKETS", "MART", "MYSTERY GIFT" };
-    static const char *const help[7] = {
+    static const char *const items[8] = { "TRADE", "TRANSFER", "ITEM PC", "BOX", "EVENT TICKETS", "E-READER", "MART", "MYSTERY GIFT & RECORDS" };
+    static const char *const help[8] = {
         "TWO GAMES OF ONE GENERATION", "GEN 1-2, GEN 3 TO 4, GEN 4 TO 5",
         "ITEMS BETWEEN TWO GAMES", "A GAME AND ITS GENERATION'S BOX",
         "ADD A GAME'S EVENT TICKETS TO ITS SAVE",
+        "BATTLE-E CARDS FOR RUBY AND SAPPHIRE",
         "SPEND WATTS, GENS 1 TO 5",
-        "GOLD/SILVER/CRYSTAL, OR CARRIE" };
+        "TWO GEN 2 GAMES, OR TWO OF R/S/EMERALD" };
     static int cur = 0;
     for (;;) {
         cls();
         title_bar(0);
-        put(5, 12, "SELECT A MODE", attr(C_YELLOW, C_BG));
-        for (int i = 0; i < 7; i++) {
+        put(3, 10, "SELECT A MODE", attr(C_YELLOW, C_BG));
+        for (int i = 0; i < 8; i++) {
             uint16_t a = i == cur ? attr(C_BG, C_YELLOW) : attr(C_WHITE, C_BG);
-            fill(8 + i * 3, 12, 16, a);
-            put(8 + i * 3, 14, items[i], a);
-            if (i == M_BOX && gifts_waiting()) put(8 + i * 3, 21, "GIFT!", i == cur ? attr(C_RED, C_YELLOW) : attr(C_PINK, C_BG));
+            fill(6 + i * 3, 8, 26, a);
+            put(6 + i * 3, 10, items[i], a);
+            if (i == M_BOX && gifts_waiting()) put(6 + i * 3, 21, "GIFT!", i == cur ? attr(C_RED, C_YELLOW) : attr(C_PINK, C_BG));
         }
-        put(28, 20 - slen(help[cur]) / 2, help[cur], attr(C_LBLUE, C_BG));
-        put(30, 6, "GENERATIONS 1 TO 5", attr(C_GREY, C_BG));
-        if (files[F_WATTS].state == BANK_OK) draw_watts(32, 6);
+        put(29, 20 - slen(help[cur]) / 2, help[cur], attr(C_LBLUE, C_BG));
+        put(31, 6, "GENERATIONS 1 TO 5", attr(C_GREY, C_BG));
+        if (files[F_WATTS].state == BANK_OK) draw_watts(33, 6);
         status("UP/DOWN CHOOSE   A START");
         for (;;) {
             uint32_t p = pressed();
-            if (p & B_UP) { cur = (cur + 6) % 7; break; }
-            if (p & B_DOWN) { cur = (cur + 1) % 7; break; }
+            if (p & B_UP) { cur = (cur + 7) % 8; break; }
+            if (p & B_DOWN) { cur = (cur + 1) % 8; break; }
             if (p & B_A) return cur;
         }
     }
@@ -2416,6 +2550,14 @@ int main(void)
             run_tickets(l);
             continue;
         }
+        if (mode == M_CARD) {
+            if (pick(l, SLOT_CART_A, SLOT_SAVE_A, SAVE_A, PATH_A, G3S_A, "RUBY OR SAPPHIRE", 0, 1)) continue;
+            if (l->kind != K_G3 || l->g3->game != G3_RS) { show_error("THE CARDS ARE RUBY/SAPPHIRE ONLY"); continue; }
+            dbg("loaded\n");
+            cls();
+            run_cards(l);
+            continue;
+        }
         if (mode == M_MART) {
             if (files[F_WATTS].state != BANK_OK) { show_error_wait(watts_problem()); continue; }
             run_mart();
@@ -2432,7 +2574,14 @@ int main(void)
             mg_select = 0;
             if (e == 1) continue;
             if (e == 4) { if (cl) { show_error("CARRIE NEEDS A GAME TO GIFT"); continue; } cr = 1; memset(r, 0, sizeof *r); r->name = "CARRIE"; r->gen = 2; }
-            if ((!cl && (l->kind != K_GB || l->gen != 2)) || (!cr && (r->kind != K_GB || r->gen != 2))) { show_error("MYSTERY GIFT IS GOLD/SILVER/CRYSTAL"); continue; }
+            if (!cl && !cr && l->kind == K_G3 && r->kind == K_G3) {
+                if (l->g3->game == G3_FRLG || r->g3->game == G3_FRLG) { show_error("FIRERED/LEAFGREEN CAN'T MIX RECORDS"); continue; }
+                if (!l->cart && !r->cart && seq(PATH_A, PATH_B)) { show_error("PICK TWO DIFFERENT GAMES"); continue; }
+                dbg("loaded\n");
+                run_mix(l, r);
+                continue;
+            }
+            if ((!cl && (l->kind != K_GB || l->gen != 2)) || (!cr && (r->kind != K_GB || r->gen != 2))) { show_error("TWO OF GOLD/SILVER/CRYSTAL OR R/S/E"); continue; }
             if (!cl && !cr && !l->cart && !r->cart && seq(PATH_A, PATH_B)) { show_error("PICK TWO DIFFERENT GAMES"); continue; }
             dbg("loaded\n");
             run_gift(l, r, cl, cr);

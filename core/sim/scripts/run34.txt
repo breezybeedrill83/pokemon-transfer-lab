@@ -1,16 +1,16 @@
 slot 10 0 /Assets/nds/common/Diamond.nds
 slot 11 0 /Assets/gba/common/Emerald.gba
-press 35 D
-press 45 A
-press 65 A
-press 85 A
-press 110 R
-press 120 l
-press 130 l
-press 140 L
-shot 155
-press 160 s
+press 70 D
+press 80 A
+press 100 A
+press 120 A
+press 145 R
+press 155 l
+press 165 l
+press 175 L
 shot 190
-press 200 t
-shot 330
-end 345
+press 195 s
+shot 225
+press 235 t
+shot 365
+end 380

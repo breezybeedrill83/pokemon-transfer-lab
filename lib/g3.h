@@ -70,6 +70,9 @@ uint8_t *g3_box_slot(g3_save *s, int box, int slot);
 /* Decode a stored 80-byte Pokemon without changing it. */
 void g3_mon_decode(const uint8_t *pk3, g3_mon_info *out);
 
+/* its six EVs, in the game's order (HP, Attack, Defense, Speed, Sp. Atk, Sp. Def) */
+void g3_mon_evs(const uint8_t *pk3, uint8_t ev[6]);
+
 /* True for a species a real Pokemon (or Egg) can have. Others are glitch data
  * and are never moved. */
 int  g3_real_species(uint16_t species);

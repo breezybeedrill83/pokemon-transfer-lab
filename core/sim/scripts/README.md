@@ -19,6 +19,8 @@ saves where the script's ROM paths point (`/Assets/x/common/NAME.ext` ->
 | runmart2.txt | Mart: items bought for Platinum, one refused for lack of Watts, save | Platinum, a pool with 1,200-1,999 W |
 | runwalker.txt | Mart, Pokewalker pages: a Doduo looked at and bought, a Quiet Cave one refused without the National Dex, save | HeartGold, a pool with Watts |
 | runticket.txt | Event tickets: one not active turned on, one added, save | FireRed |
+| runcard.txt | e-Reader: two trainers (the second replaces the first) and a Berry, save | Ruby |
+| runmix.txt | Record mixing Ruby and Emerald, both saved | Ruby, Emerald |
 | runprize1.txt | Mart: Stadium's Psyduck looked at and bought, Surf taught to a boxed Pikachu | Red, a pool with 10,000 W or more |
 | runprize2.txt | Mart: Stadium 2's Gligar | Gold, a pool with 6,000 W or more |
 | runprize4.txt | Mart: Ranger's Manaphy Egg | Diamond, a pool with 10,000 W or more |
@@ -36,4 +38,5 @@ Run from a folder holding `cart.sav` (a copy of a save, standing in for the cart
 | cartgbc.txt | Crystal (MBC3 + clock) | Gold: `sd/Saves/gbc/common/Gold.sav` |
 | cartchanged.txt | Crystal, its save changed before saving: must write nothing | Gold |
 | cartgba.txt | Ruby (Macronix Flash) | Sapphire: `sd/Saves/gba/common/Sapphire.sav` |
+| cartmix.txt | Ruby, its records mixed | Sapphire |
 | cartsanyo.txt | LeafGreen (Sanyo Flash) | FireRed: `sd/Saves/gba/common/FireRed.sav` |

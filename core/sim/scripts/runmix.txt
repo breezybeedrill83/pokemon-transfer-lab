@@ -1,0 +1,12 @@
+slot 10 0 /Assets/gba/common/Ruby.gba
+slot 11 0 /Assets/gba/common/Emerald.gba
+press 70 U
+press 80 A
+press 98 A
+press 130 A
+shot 165
+press 170 A
+shot 200
+press 206 t
+shot 420
+end 425

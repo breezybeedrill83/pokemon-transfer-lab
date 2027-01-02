@@ -1,20 +1,20 @@
 slot 10 0 /Assets/nds/common/Pt.nds
 slot 11 0 /Assets/nds/common/HG.nds
-press 35 D
-press 45 D
-press 55 A
-press 75 A
-press 95 A
-shot 125
+press 70 D
+press 80 D
+press 90 A
+press 110 A
 press 130 A
-shot 150
-press 160 D
-press 170 Y
-shot 190
-press 200 R
-press 210 D
-press 220 X
-shot 240
-press 250 t
-shot 330
-end 400
+shot 160
+press 165 A
+shot 185
+press 195 D
+press 205 Y
+shot 225
+press 235 R
+press 245 D
+press 255 X
+shot 275
+press 285 t
+shot 365
+end 435

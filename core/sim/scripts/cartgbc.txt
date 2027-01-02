@@ -1,23 +1,24 @@
 cart gb cart.sav PM_CRYSTAL 0x10
 slot 11 0 /Assets/gbc/common/Gold.gbc
-press 35 A
-press 55 s
-press 125 A
-press 150 R
-press 160 r
-press 166 r
-press 172 r
-press 178 r
-press 184 r
-press 190 r
+press 71 A
+press 91 s
+press 161 A
+press 186 R
 press 196 r
 press 202 r
 press 208 r
 press 214 r
 press 220 r
 press 226 r
-press 232 L
-press 242 A
-press 272 t
-shot 372
-end 374
+press 232 r
+press 238 r
+press 244 r
+press 250 r
+press 256 r
+press 262 r
+press 268 L
+press 278 A
+press 288 A
+press 308 t
+shot 408
+end 410

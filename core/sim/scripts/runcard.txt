@@ -1,0 +1,29 @@
+slot 10 0 /Assets/gba/common/Ruby.gba
+press 70 U
+press 80 U
+press 90 U
+shot 97
+press 104 A
+press 122 A
+shot 150
+press 156 D
+press 164 A
+shot 171
+press 176 R
+press 184 R
+press 192 A
+shot 198
+press 204 A
+shot 212
+press 218 R
+press 226 R
+press 234 R
+press 242 R
+shot 249
+press 254 R
+press 262 D
+press 270 A
+shot 277
+press 284 t
+shot 420
+end 425
